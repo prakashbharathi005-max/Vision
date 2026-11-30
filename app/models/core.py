@@ -1,0 +1,215 @@
+"""Core SQLAlchemy models for Phase 1 (Profile, Tasks, Reminders, Approvals, Logs)."""
+
+from datetime import datetime, timezone
+from enum import Enum
+
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class TaskStatus(str, Enum):
+    PENDING = "pending"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+
+
+class TaskPriority(str, Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    URGENT = "urgent"
+
+
+class ApprovalStatus(str, Enum):
+    DRAFT = "DRAFT"
+    PENDING_APPROVAL = "PENDING_APPROVAL"
+    APPROVED = "APPROVED"
+    EXECUTING = "EXECUTING"
+    COMPLETED = "COMPLETED"
+    REJECTED = "REJECTED"
+    EXPIRED = "EXPIRED"
+
+
+class UserProfile(Base):
+    __tablename__ = "user_profile"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    full_name: Mapped[str] = mapped_column(String(120), default="VISION Owner")
+    education: Mapped[str] = mapped_column(
+        String(255),
+        default="B.E. Electronics and Communication Engineering",
+    )
+    current_status: Mapped[str] = mapped_column(
+        String(255),
+        default="Final-year B.E. ECE – degree pending (expected 2027)",
+    )
+    expected_graduation: Mapped[int] = mapped_column(Integer, default=2027)
+    career_interests: Mapped[str] = mapped_column(
+        Text,
+        default="Core ECE, hardware, VLSI, PCB design, semiconductor-related opportunities, embedded fundamentals",
+    )
+    job_preference: Mapped[str] = mapped_column(
+        Text,
+        default="Fresher opportunities and eligible final-year openings",
+    )
+    salary_preference: Mapped[str] = mapped_column(
+        String(120),
+        default="₹20,000–₹30,000 per month",
+    )
+    government_exam_interests: Mapped[str] = mapped_column(
+        Text,
+        default="TNPSC Technical Services, TNPSC Group 4, SSC CHSL, SSC CGL, GATE ECE, TNUSRB SI, Railway examinations",
+    )
+    primary_exam: Mapped[str] = mapped_column(
+        String(120),
+        default="TNPSC Technical Services",
+    )
+    daily_exam_study_hours: Mapped[int] = mapped_column(Integer, default=4)
+    study_strategy: Mapped[str] = mapped_column(
+        String(255),
+        default="One primary examination at a time",
+    )
+    interview_practice: Mapped[str] = mapped_column(
+        String(255),
+        default="Technical, HR, aptitude and communication",
+    )
+    eligibility_strict_mode: Mapped[bool] = mapped_column(Boolean, default=True)
+    timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata")
+    skills: Mapped[str] = mapped_column(
+        Text,
+        default="Digital Electronics, Analog Circuits, Embedded C, Verilog Basics, PCB Design Basics",
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+        onupdate=utcnow,
+    )
+
+
+class Task(Base):
+    __tablename__ = "tasks"
+    __table_args__ = (
+        Index("ix_tasks_status_due", "status", "due_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="")
+    category: Mapped[str] = mapped_column(String(64), default="general")
+    priority: Mapped[str] = mapped_column(String(32), default=TaskPriority.MEDIUM.value)
+    status: Mapped[str] = mapped_column(String(32), default=TaskStatus.PENDING.value)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    source: Mapped[str] = mapped_column(String(32), default="dashboard")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+        onupdate=utcnow,
+    )
+
+    reminders: Mapped[list["Reminder"]] = relationship(
+        "Reminder",
+        back_populates="task",
+        cascade="all, delete-orphan",
+    )
+
+
+class Reminder(Base):
+    __tablename__ = "reminders"
+    __table_args__ = (
+        Index("ix_reminders_remind_at", "remind_at", "is_sent"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    task_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("tasks.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    message: Mapped[str] = mapped_column(Text, default="")
+    remind_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    recurrence: Mapped[str] = mapped_column(String(32), default="none")
+    is_sent: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    task: Mapped[Task | None] = relationship("Task", back_populates="reminders")
+
+
+class Approval(Base):
+    __tablename__ = "approvals"
+    __table_args__ = (
+        Index("ix_approvals_status_expires", "status", "expires_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    action_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    target: Mapped[str] = mapped_column(String(255), nullable=False)
+    summary: Mapped[str] = mapped_column(String(255), nullable=False)
+    payload_json: Mapped[str] = mapped_column(Text, default="{}")
+    status: Mapped[str] = mapped_column(String(32), default=ApprovalStatus.DRAFT.value)
+    requested_by: Mapped[str] = mapped_column(String(64), default="orchestrator")
+    decision_note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    executed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    channel: Mapped[str] = mapped_column(String(32), default="dashboard")
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    is_read: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    __table_args__ = (
+        Index("ix_audit_logs_created_at", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    actor: Mapped[str] = mapped_column(String(64), default="system")
+    action: Mapped[str] = mapped_column(String(120), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(64), default="system")
+    entity_id: Mapped[str] = mapped_column(String(64), default="")
+    details: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentMemory(Base):
+    __tablename__ = "agent_memory"
+    __table_args__ = (
+        Index("ix_agent_memory_agent_key", "agent_name", "memory_key", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    agent_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    memory_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    memory_value: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+        onupdate=utcnow,
+    )

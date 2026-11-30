@@ -1,0 +1,73 @@
+:root {
+  --vision-bg: #0b0f19;
+  --vision-surface: #111827;
+  --vision-card: #161f33;
+  --vision-border: #25304a;
+  --vision-accent: #38bdf8;
+  --vision-accent-soft: rgba(56, 189, 248, 0.14);
+}
+
+body {
+  background-color: var(--vision-bg);
+  color: #e5e7eb;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.vision-sidebar {
+  width: 260px;
+  min-height: 100vh;
+  background-color: var(--vision-surface);
+  border-right: 1px solid var(--vision-border);
+}
+
+.vision-card {
+  background-color: var(--vision-card);
+  border: 1px solid var(--vision-border);
+  border-radius: 0.75rem;
+}
+
+.nav-pills .nav-link {
+  color: #cbd5e1;
+  border-radius: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.nav-pills .nav-link.active,
+.nav-pills .nav-link:hover {
+  background-color: var(--vision-accent-soft);
+  color: var(--vision-accent);
+}
+
+.chat-box {
+  height: 300px;
+  overflow-y: auto;
+  background-color: #0d1322;
+  border: 1px solid var(--vision-border);
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.chat-msg-user {
+  background-color: #1e3a5f;
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.85rem;
+  margin-bottom: 0.6rem;
+}
+
+.chat-msg-bot {
+  background-color: #182238;
+  border: 1px solid var(--vision-border);
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.85rem;
+  margin-bottom: 0.6rem;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 991.98px) {
+  .vision-sidebar {
+    min-height: auto;
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--vision-border);
+  }
+}
