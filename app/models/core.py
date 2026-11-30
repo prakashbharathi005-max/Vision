@@ -208,8 +208,56 @@ class AgentMemory(Base):
     agent_name: Mapped[str] = mapped_column(String(64), nullable=False)
     memory_key: Mapped[str] = mapped_column(String(120), nullable=False)
     memory_value: Mapped[str] = mapped_column(Text, default="")
+    category: Mapped[str] = mapped_column(String(64), default="fact", server_default="fact")
+    is_pinned: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    source_channel: Mapped[str] = mapped_column(String(32), default="dashboard", server_default="dashboard")
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=utcnow,
         onupdate=utcnow,
     )
+
+
+class ConversationMessage(Base):
+    __tablename__ = "conversation_messages"
+    __table_args__ = (
+        Index("ix_conversation_messages_created_at", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    channel: Mapped[str] = mapped_column(String(32), default="dashboard")
+    role: Mapped[str] = mapped_column(String(32), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    intent: Mapped[str] = mapped_column(String(64), default="general")
+    language: Mapped[str] = mapped_column(String(32), default="en")
+    mode: Mapped[str] = mapped_column(String(32), default="fallback")
+    model_used: Mapped[str] = mapped_column(String(100), default="local-safe-fallback")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ClarificationStatus(str, Enum):
+    PENDING = "PENDING"
+    RESOLVED = "RESOLVED"
+    EXPIRED = "EXPIRED"
+    CANCELLED = "CANCELLED"
+
+
+class PendingClarification(Base):
+    __tablename__ = "pending_clarifications"
+    __table_args__ = (
+        Index("ix_pending_clarifications_status_expires", "status", "expires_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    original_request: Mapped[str] = mapped_column(Text, nullable=False)
+    intent: Mapped[str] = mapped_column(String(64), nullable=False)
+    missing_fields_json: Mapped[str] = mapped_column(Text, default="[]")
+    question_asked: Mapped[str] = mapped_column(Text, nullable=False)
+    source_channel: Mapped[str] = mapped_column(String(32), default="dashboard")
+    resolved_channel: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    resolved_answer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), default=ClarificationStatus.PENDING.value)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

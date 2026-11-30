@@ -1,22 +1,16 @@
 # VISION – Project State
 
 - **Project Name**: VISION (Personal Intelligence & Career Assistant)
-- **Current Version**: `0.1.0-alpha` (Phase 1 Complete)
-- **Current Phase**: Phase 2 – AI Foundation, Orchestrator & Memory (In Progress)
+- **Current Version**: `0.2.0-alpha` (Phase 2 Complete & Tested)
+- **Current Phase**: Phase 2 – AI Foundation, Orchestrator & Memory (Completed & Tested)
 - **Workspace Path**: `c:\Users\praka\.gemini\antigravity\scratch\VISION`
 - **Last Updated**: 2026-12-01
 
-## New Owner Requirement Recorded
-- **24/7 Cloud-Based Personal AI Assistant**: VISION must deliver notifications (via Telegram Bot API, dashboard, and optional audio alerts) even when the owner's Windows 11 laptop is shut down or sleeping, while keeping local Windows development intact and avoiding vendor lock-in or unapproved paid services.
-
-
-## Completed in Phase 1 (Core v0.1)
-- Python 3.12.10 installed and `.venv` configured.
-- FastAPI backend (`app/main.py`, `app/routes/api.py`) bound to `127.0.0.1:8000`.
-- SQLite database + SQLAlchemy ORM (`app/models/core.py`) + Alembic initial migration (`alembic/versions/24a89e7894e0_initial_core_v0_1.py`).
-- Editable User Profile seeded with `TNPSC Technical Services` as initial primary exam and `Final-year B.E. ECE – degree pending (expected 2027)`.
-- Responsive dark-mode Bootstrap 5 Web Dashboard (`app/templates/index.html`, `app/static/js/dashboard.js`, `app/static/css/dashboard.css`).
-- Basic Orchestrator & configurable AI Provider (`app/agents/orchestrator.py`, `app/integrations/ai/provider.py`) with safe fallback mode.
-- Telegram Bot module (`app/integrations/telegram/bot.py`) safely disabled when credentials are absent, with strict User ID allowlist.
-- Approval Gate service (`app/services/approval_service.py`) enforcing `DRAFT -> PENDING_APPROVAL -> APPROVED -> EXECUTING -> COMPLETED` (plus `REJECTED`/`EXPIRED`).
-- `pytest` suite: 5/5 tests passing.
+## Completed in Phase 2
+- **AI Provider Abstraction**: `BaseAIProvider`, `GeminiProvider` (`google-genai`), `LocalFallbackProvider`, and `AIProvider` facade with active provider/model status badge.
+- **Persistent Conversation History vs. Long-Term Memory**: Separate `conversation_messages` and enhanced `agent_memory` tables via reversible Alembic migration `d53ed182587c`.
+- **User-Controlled Memory & History**: Search, pin/unpin, edit, delete individual facts, clear conversation history independently, clear long-term memory independently, JSON export (`/api/v1/memory/export`), and audit logging.
+- **Cross-Channel Context**: Shared conversation history and memory between Web Dashboard and Telegram Bot.
+- **Structured Pending Clarifications**: `pending_clarifications` table preventing ambiguous date/time guessing, resolvable from either channel.
+- **Tamil, English & Tanglish Support**: Lightweight `detect_language` routing.
+- **Pytest Suite**: 14/14 tests passing (8 Phase 1 + 6 Phase 2).

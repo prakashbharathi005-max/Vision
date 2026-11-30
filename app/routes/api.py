@@ -18,6 +18,11 @@ from app.schemas.core import (
     AuditLogOut,
     ChatRequest,
     ChatResponse,
+    ClarificationOut,
+    ConversationMessageOut,
+    MemoryCreate,
+    MemoryOut,
+    MemoryUpdate,
     ReminderCreate,
     ReminderOut,
     SettingsStatusOut,
@@ -33,6 +38,17 @@ from app.services.approval_service import (
     create_approval,
     execute_approved_request,
     reject_request,
+)
+from app.services.memory_service import (
+    clear_all_memories,
+    clear_conversation_history,
+    delete_memory,
+    export_user_data,
+    list_clarifications,
+    list_conversation_messages,
+    list_memories,
+    update_memory,
+    upsert_memory,
 )
 from app.services.profile_service import get_or_create_profile, update_profile
 
@@ -252,3 +268,75 @@ def get_settings_status():
 def list_audit_logs(limit: int = 50, db: Session = Depends(get_db)):
     safe_limit = max(1, min(limit, 200))
     return db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(safe_limit).all()
+
+
+@router.get("/memory", response_model=List[MemoryOut])
+def get_memories(
+    search: str | None = None,
+    category: str | None = None,
+    pinned_only: bool = False,
+    db: Session = Depends(get_db),
+):
+    return list_memories(db, search=search, category=category, pinned_only=pinned_only)
+
+
+@router.post("/memory", response_model=MemoryOut, status_code=status.HTTP_201_CREATED)
+def post_memory(payload: MemoryCreate, db: Session = Depends(get_db)):
+    return upsert_memory(
+        db,
+        agent_name=payload.agent_name,
+        memory_key=payload.memory_key,
+        memory_value=payload.memory_value,
+        category=payload.category,
+        is_pinned=payload.is_pinned,
+        source_channel=payload.source_channel,
+        actor=payload.source_channel,
+    )
+
+
+@router.get("/memory/export")
+def get_memory_export(db: Session = Depends(get_db)):
+    return export_user_data(db, actor="dashboard")
+
+
+@router.put("/memory/{memory_id}", response_model=MemoryOut)
+def put_memory(memory_id: int, payload: MemoryUpdate, db: Session = Depends(get_db)):
+    return update_memory(
+        db,
+        memory_id,
+        memory_value=payload.memory_value,
+        category=payload.category,
+        is_pinned=payload.is_pinned,
+        actor="dashboard",
+    )
+
+
+@router.delete("/memory/{memory_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_memory_item(memory_id: int, db: Session = Depends(get_db)):
+    delete_memory(db, memory_id, actor="dashboard")
+
+
+@router.delete("/memory")
+def delete_all_memories(db: Session = Depends(get_db)):
+    deleted = clear_all_memories(db, actor="dashboard")
+    return {"deleted_memories": deleted}
+
+
+@router.get("/conversations", response_model=List[ConversationMessageOut])
+def get_conversations(
+    limit: int = 40,
+    channel: str | None = None,
+    db: Session = Depends(get_db),
+):
+    return list_conversation_messages(db, limit=limit, channel=channel)
+
+
+@router.delete("/conversations")
+def delete_conversations(db: Session = Depends(get_db)):
+    deleted = clear_conversation_history(db, actor="dashboard")
+    return {"deleted_messages": deleted}
+
+
+@router.get("/clarifications", response_model=List[ClarificationOut])
+def get_clarifications(status_filter: str | None = None, db: Session = Depends(get_db)):
+    return list_clarifications(db, status_filter=status_filter)

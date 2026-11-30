@@ -4,6 +4,9 @@ const state = {
   reminders: [],
   approvals: [],
   settings: null,
+  memories: [],
+  conversations: [],
+  clarifications: [],
 };
 
 async function apiFetch(url, options = {}) {
@@ -164,23 +167,94 @@ function renderSettings() {
     : "Safe Fallback / Demo Mode (GEMINI_API_KEY not set)";
   document.getElementById("settingsTelegram").textContent = s.telegram_status;
   document.getElementById("settingsDb").textContent = s.database_backend;
+
+  const badge = document.getElementById("chatProviderBadge");
+  if (badge) {
+    badge.textContent = s.gemini_configured ? `Gemini: ${s.gemini_model}` : "local-safe-fallback";
+    badge.className = `badge text-bg-${s.gemini_configured ? "info text-dark" : "secondary"}`;
+  }
+}
+
+function renderMemories() {
+  const filter = (document.getElementById("memorySearch")?.value || "").toLowerCase();
+  const tbody = document.getElementById("memoriesTableBody");
+  if (!tbody) return;
+  const rows = state.memories
+    .filter(
+      (m) =>
+        m.memory_key.toLowerCase().includes(filter) ||
+        m.memory_value.toLowerCase().includes(filter) ||
+        m.category.toLowerCase().includes(filter)
+    )
+    .map(
+      (m) => `
+      <tr>
+        <td>
+          <div class="fw-semibold">${m.is_pinned ? '<span class="badge text-bg-warning me-1">PIN</span>' : ""}${escapeHtml(m.memory_key)}</div>
+          <div class="small text-secondary">${escapeHtml(m.memory_value)}</div>
+        </td>
+        <td><span class="badge text-bg-secondary">${escapeHtml(m.category)}</span></td>
+        <td class="text-end">
+          <button class="btn btn-sm btn-outline-warning me-1" onclick="togglePinMemory(${m.id}, ${!m.is_pinned})">${m.is_pinned ? "Unpin" : "Pin"}</button>
+          <button class="btn btn-sm btn-outline-info me-1" onclick="editMemoryPrompt(${m.id})">Edit</button>
+          <button class="btn btn-sm btn-outline-danger" onclick="deleteMemoryItem(${m.id})">Delete</button>
+        </td>
+      </tr>`
+    )
+    .join("");
+  tbody.innerHTML = rows || `<tr><td colspan="3" class="text-center text-secondary py-3">No long-term memories stored.</td></tr>`;
+}
+
+function renderConversationsAndClarifications() {
+  const convBox = document.getElementById("conversationsList");
+  if (convBox) {
+    convBox.innerHTML =
+      state.conversations
+        .map(
+          (c) => `<div class="border-bottom border-secondary-subtle py-2">
+            <span class="badge text-bg-${c.channel === "telegram" ? "info text-dark" : "secondary"} me-1">${escapeHtml(c.channel)}</span>
+            <strong>${escapeHtml(c.role)}:</strong> ${escapeHtml(c.content)}
+          </div>`
+        )
+        .join("") || `<div class="text-secondary">No conversation history yet.</div>`;
+  }
+
+  const clarBox = document.getElementById("clarificationsList");
+  if (clarBox) {
+    clarBox.innerHTML =
+      state.clarifications
+        .map(
+          (cl) => `<div class="border-bottom border-secondary-subtle py-2">
+            <span class="badge text-bg-${cl.status === "PENDING" ? "warning" : "success"} me-1">${escapeHtml(cl.status)}</span>
+            <strong>${escapeHtml(cl.original_request)}</strong>
+            <div class="text-secondary">${escapeHtml(cl.question_asked)}</div>
+          </div>`
+        )
+        .join("") || `<div class="text-secondary">No clarifications recorded.</div>`;
+  }
 }
 
 async function loadAll() {
   try {
-    const [profile, tasks, reminders, approvals, settings, logs] = await Promise.all([
+    const [profile, tasks, reminders, approvals, settings, logs, memories, conversations, clarifications] = await Promise.all([
       apiFetch("/api/v1/profile"),
       apiFetch("/api/v1/tasks"),
       apiFetch("/api/v1/reminders"),
       apiFetch("/api/v1/approvals"),
       apiFetch("/api/v1/settings"),
       apiFetch("/api/v1/audit-logs?limit=10"),
+      apiFetch("/api/v1/memory"),
+      apiFetch("/api/v1/conversations?limit=30"),
+      apiFetch("/api/v1/clarifications"),
     ]);
     state.profile = profile;
     state.tasks = tasks;
     state.reminders = reminders;
     state.approvals = approvals;
     state.settings = settings;
+    state.memories = memories;
+    state.conversations = conversations;
+    state.clarifications = clarifications;
 
     renderKPIs();
     renderTasks();
@@ -188,6 +262,8 @@ async function loadAll() {
     renderApprovals();
     populateProfileForm();
     renderSettings();
+    renderMemories();
+    renderConversationsAndClarifications();
 
     const logList = document.getElementById("recentAuditList");
     logList.innerHTML =
@@ -258,12 +334,112 @@ async function executeApproval(id) {
   }
 }
 
+async function togglePinMemory(id, pinned) {
+  try {
+    await apiFetch(`/api/v1/memory/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ is_pinned: pinned }),
+    });
+    await loadAll();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function editMemoryPrompt(id) {
+  const item = state.memories.find((m) => m.id === id);
+  if (!item) return;
+  const nextVal = window.prompt(`Update value for "${item.memory_key}":`, item.memory_value);
+  if (nextVal === null || !nextVal.trim()) return;
+  try {
+    await apiFetch(`/api/v1/memory/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ memory_value: nextVal.trim() }),
+    });
+    showToast("Memory fact updated.", "success");
+    await loadAll();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function deleteMemoryItem(id) {
+  try {
+    await apiFetch(`/api/v1/memory/${id}`, { method: "DELETE" });
+    showToast("Memory fact deleted.", "info");
+    await loadAll();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function clearMemories() {
+  if (!window.confirm("Clear ALL long-term memory facts? Conversation history will remain untouched.")) return;
+  try {
+    await apiFetch("/api/v1/memory", { method: "DELETE" });
+    showToast("All long-term memories cleared.", "warning");
+    await loadAll();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function clearConversations() {
+  if (!window.confirm("Clear ALL conversation history? Long-term memories will remain untouched.")) return;
+  try {
+    await apiFetch("/api/v1/conversations", { method: "DELETE" });
+    showToast("Conversation history cleared.", "warning");
+    await loadAll();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function exportUserData() {
+  try {
+    const data = await apiFetch("/api/v1/memory/export");
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `vision_export_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Exported profile, memories, and conversations.", "success");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-tab]").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
   });
 
   document.getElementById("taskSearch")?.addEventListener("input", renderTasks);
+  document.getElementById("memorySearch")?.addEventListener("input", renderMemories);
+
+  document.getElementById("memoryForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await apiFetch("/api/v1/memory", {
+        method: "POST",
+        body: JSON.stringify({
+          agent_name: "orchestrator",
+          memory_key: document.getElementById("memKey").value.trim(),
+          memory_value: document.getElementById("memValue").value.trim(),
+          category: document.getElementById("memCategory").value,
+          is_pinned: document.getElementById("memPinned").checked,
+          source_channel: "dashboard",
+        }),
+      });
+      e.target.reset();
+      showToast("Long-term memory saved.", "success");
+      await loadAll();
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
 
   document.getElementById("taskForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();

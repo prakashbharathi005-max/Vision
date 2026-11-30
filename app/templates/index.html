@@ -22,6 +22,7 @@
         <ul class="nav nav-pills flex-column">
           <li class="nav-item"><button class="nav-link w-100 text-start active" data-tab="home">Home</button></li>
           <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="tasks">Personal Tasks &amp; Reminders</button></li>
+          <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="memory">Memory &amp; Context</button></li>
           <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="approvals">Approvals Gate</button></li>
           <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="profile">User Profile</button></li>
           <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="settings">Settings &amp; Status</button></li>
@@ -88,7 +89,10 @@
         <div class="row g-3">
           <div class="col-lg-7">
             <div class="vision-card p-3 h-100">
-              <h5 class="mb-3">VISION Assistant (Orchestrator v0.1)</h5>
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0">VISION Assistant (Orchestrator)</h5>
+                <span id="chatProviderBadge" class="badge text-bg-secondary">local-safe-fallback</span>
+              </div>
               <div id="chatBox" class="chat-box mb-3">
                 <div class="chat-msg-bot"><strong>VISION:</strong> Hello! Ask me about your primary exam plan, tasks, reminders, or approval gate.</div>
               </div>
@@ -198,6 +202,77 @@
             <div class="vision-card p-3">
               <h6 class="mb-2">Scheduled Reminders</h6>
               <div id="remindersList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MEMORY & CONTEXT TAB -->
+      <section id="tab-memory" class="vision-tab d-none">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+          <h3 class="mb-0">Memory &amp; Conversation Context</h3>
+          <div class="d-flex gap-2">
+            <button class="btn btn-sm btn-outline-info" onclick="exportUserData()">Export JSON</button>
+            <button class="btn btn-sm btn-outline-warning" onclick="clearConversations()">Clear Conversations</button>
+            <button class="btn btn-sm btn-outline-danger" onclick="clearMemories()">Clear All Memories</button>
+          </div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-lg-7">
+            <div class="vision-card p-3 mb-3">
+              <h6 class="mb-3">Add Long-Term Memory Fact</h6>
+              <form id="memoryForm" class="row g-2">
+                <div class="col-md-4">
+                  <input id="memKey" type="text" class="form-control" placeholder="Fact key (e.g. target_company)" required />
+                </div>
+                <div class="col-md-5">
+                  <input id="memValue" type="text" class="form-control" placeholder="Fact value" required />
+                </div>
+                <div class="col-md-3">
+                  <select id="memCategory" class="form-select">
+                    <option value="fact">Fact</option>
+                    <option value="preference">Preference</option>
+                    <option value="exam">Exam</option>
+                    <option value="career">Career</option>
+                  </select>
+                </div>
+                <div class="col-md-6 d-flex align-items-center">
+                  <div class="form-check">
+                    <input id="memPinned" class="form-check-input" type="checkbox" />
+                    <label class="form-check-label small" for="memPinned">Pin this fact</label>
+                  </div>
+                </div>
+                <div class="col-md-6 d-grid">
+                  <button type="submit" class="btn btn-info text-dark fw-semibold">Save Memory Fact</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="vision-card p-3">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="mb-0">Stored Long-Term Memories</h6>
+                <input id="memorySearch" type="search" class="form-control form-control-sm w-auto" placeholder="Search memories..." />
+              </div>
+              <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle mb-0">
+                  <thead>
+                    <tr><th>Fact</th><th>Category</th><th class="text-end">Actions</th></tr>
+                  </thead>
+                  <tbody id="memoriesTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-5">
+            <div class="vision-card p-3 mb-3">
+              <h6 class="mb-2">Pending / Recent Clarifications</h6>
+              <div id="clarificationsList" class="small"></div>
+            </div>
+            <div class="vision-card p-3">
+              <h6 class="mb-2">Shared Conversation History (Web + Telegram)</h6>
+              <div id="conversationsList" class="small" style="max-height: 320px; overflow-y: auto;"></div>
             </div>
           </div>
         </div>

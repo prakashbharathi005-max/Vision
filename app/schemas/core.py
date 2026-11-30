@@ -144,6 +144,70 @@ class ChatResponse(BaseModel):
     mode: str
     model: str
     intent: str
+    provider: str = "local-fallback"
+    language: str = "en"
+    requires_clarification: bool = False
+    clarification_id: Optional[int] = None
+
+
+class MemoryCreate(BaseModel):
+    agent_name: str = Field(default="orchestrator", min_length=1, max_length=64)
+    memory_key: str = Field(min_length=1, max_length=120)
+    memory_value: str = Field(min_length=1)
+    category: str = Field(default="fact", max_length=64)
+    is_pinned: bool = False
+    source_channel: str = Field(default="dashboard", max_length=32)
+
+
+class MemoryUpdate(BaseModel):
+    memory_value: Optional[str] = Field(default=None, min_length=1)
+    category: Optional[str] = Field(default=None, max_length=64)
+    is_pinned: Optional[bool] = None
+
+
+class MemoryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    agent_name: str
+    memory_key: str
+    memory_value: str
+    category: str
+    is_pinned: bool
+    source_channel: str
+    created_at: Optional[datetime]
+    updated_at: datetime
+
+
+class ConversationMessageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    channel: str
+    role: str
+    content: str
+    intent: str
+    language: str
+    mode: str
+    model_used: str
+    created_at: datetime
+
+
+class ClarificationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    original_request: str
+    intent: str
+    missing_fields_json: str
+    question_asked: str
+    source_channel: str
+    resolved_channel: Optional[str]
+    resolved_answer: Optional[str]
+    status: str
+    created_at: datetime
+    expires_at: datetime
+    resolved_at: Optional[datetime]
 
 
 class SettingsStatusOut(BaseModel):

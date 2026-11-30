@@ -5,7 +5,10 @@ from app.models.core import (
     Approval,
     ApprovalStatus,
     AuditLog,
+    ClarificationStatus,
+    ConversationMessage,
     Notification,
+    PendingClarification,
     Reminder,
     Task,
     TaskPriority,
@@ -24,4 +27,7 @@ __all__ = [
     "Notification",
     "AuditLog",
     "AgentMemory",
+    "ConversationMessage",
+    "PendingClarification",
+    "ClarificationStatus",
 ]
