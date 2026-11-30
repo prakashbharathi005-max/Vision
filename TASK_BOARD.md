@@ -15,4 +15,13 @@
 - [x] Create Phase 1 Git checkpoint
 
 ## Next Phase
+- [ ] Phase 1.1 (Pending Confirmation): Context-aware local fallback for eligibility/study/tasks + 3 new tests
 - [ ] Phase 2: AI Foundation & Orchestrator (Full Gemini tool-calling, Agent Memory, and Approval Engine)
+
+## Planned Cloud Deployment Track (Blocked until Owner Approval & Core Phases)
+- [ ] Design & approve portable 24/7 cloud architecture (no paid services without approval)
+- [ ] Add Dashboard Authentication + HTTPS readiness + Cloud Secret Manager support
+- [ ] Add Notification Reliability Engine (recurring, snooze, retry, deduplication, history, optional voice/audio)
+- [ ] Add PostgreSQL support & SQLite-to-PostgreSQL migration test alongside local SQLite dev
+- [ ] Containerize (Dockerfile) for provider-neutral deployment & health monitoring
+

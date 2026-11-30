@@ -143,9 +143,71 @@ def test_ai_fallback_mode_and_telegram_safety(client):
     assert data["mode"] == "fallback"
     assert data["intent"] == "exam_mentor"
     assert "TNPSC Technical Services" in data["reply"]
+    assert "90m concepts" in data["reply"]
 
     # Telegram stays safely disabled when unconfigured and rejects unknown users
     settings = get_settings()
     if not settings.is_telegram_configured:
         assert build_telegram_application() is None
         assert is_authorized_user(123456789) is False
+
+
+def test_chat_fallback_tnpsc_eligibility_question(client):
+    test_client, _ = client
+    res = test_client.post(
+        "/api/v1/assistant/chat",
+        json={
+            "message": (
+                "I am currently in my final year of B.E. ECE and expect to graduate in 2027. "
+                "Can I apply for TNPSC Technical Services now? Explain what I should verify before applying."
+            ),
+            "channel": "dashboard",
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["mode"] == "fallback"
+    assert data["intent"] == "exam_eligibility"
+    assert "Final-year B.E. ECE" in data["reply"]
+    assert "official notification" in data["reply"].lower()
+    assert "educational qualification" in data["reply"].lower()
+    assert "crucial cutoff date" in data["reply"].lower()
+    assert "90m concepts" not in data["reply"]
+
+
+def test_chat_fallback_task_and_reminder_question(client):
+    test_client, _ = client
+    test_client.post(
+        "/api/v1/tasks",
+        json={"title": "Solve 20 PYQs", "category": "exam", "priority": "high"},
+    )
+    future_time = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
+    test_client.post(
+        "/api/v1/reminders",
+        json={"title": "Evening Revision", "remind_at": future_time},
+    )
+
+    res = test_client.post(
+        "/api/v1/assistant/chat",
+        json={"message": "How many pending tasks and reminders do I have?", "channel": "dashboard"},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["mode"] == "fallback"
+    assert data["intent"] == "secretary"
+    assert "1 pending task(s)" in data["reply"]
+    assert "1 upcoming reminder(s)" in data["reply"]
+
+
+def test_chat_fallback_open_ended_limitation(client):
+    test_client, _ = client
+    res = test_client.post(
+        "/api/v1/assistant/chat",
+        json={"message": "Explain semiconductor EUV lithography physics.", "channel": "dashboard"},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["mode"] == "fallback"
+    assert data["intent"] == "general"
+    assert "limitation" in data["reply"].lower()
+    assert "gemini_api_key" in data["reply"].lower()

@@ -40,3 +40,18 @@ Both interfaces share a single **FastAPI** backend and **SQLite** database (via 
 - **Phase 6**: Exam Preparation Mentor (syllabus tree, 4-hour planner, quizzes, mocks, analytics).
 - **Phase 7**: Mock Interview Coach (1-question-at-a-time + rubric evaluation).
 - **Phase 8**: Integration, optional Google Drive (`drive.file`), security review, E2E testing.
+
+## 24/7 Cloud Deployment Requirement (Planned – Pending Owner Approval)
+- **Goal**: Keep VISION running 24/7 so notifications, reminders, and permitted monitoring jobs reach the owner's phone even when the Windows 11 laptop is shut down or sleeping.
+- **Local vs. Cloud Separation**:
+  - Keep existing local Windows 11 setup (`SQLite` + `127.0.0.1:8000`) working for development.
+  - Design a portable, provider-neutral production deployment (Dockerized FastAPI + APScheduler + PostgreSQL).
+- **Notification & Alert Capabilities**:
+  - **Primary Phone Channel**: Telegram Bot API (restricted to owner's Telegram User ID).
+  - **Secondary Channels**: Authenticated HTTPS Web Dashboard + optional generated voice/audio alerts.
+  - **Reliability Features**: Recurring reminders, snooze, retry with backoff, duplicate prevention (idempotency keys), and notification history.
+- **Cloud Security & Operations**:
+  - HTTPS/TLS termination, mandatory Dashboard Authentication, environment/cloud secret manager, PostgreSQL automated backups & recovery, and `/api/v1/health` uptime monitoring.
+  - **Google Drive Separation**: Google Drive (`drive.file` scope) is strictly for document storage and encrypted backups, never for application hosting or live SQLite files.
+  - **Cost Rule**: Never enable paid cloud services or paid AI API usage without explicit owner approval.
+

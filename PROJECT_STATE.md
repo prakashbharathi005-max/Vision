@@ -2,9 +2,13 @@
 
 - **Project Name**: VISION (Personal Intelligence & Career Assistant)
 - **Current Version**: `0.1.0-alpha` (Phase 1 Complete)
-- **Current Phase**: Phase 1 – Core Foundation (Completed & Tested)
+- **Current Phase**: Phase 1 – Core Foundation (Completed & Tested; Phase 1 chat fallback fix & Cloud Architecture pending owner approval)
 - **Workspace Path**: `c:\Users\praka\.gemini\antigravity\scratch\VISION`
 - **Last Updated**: 2026-12-01
+
+## New Owner Requirement Recorded
+- **24/7 Cloud-Based Personal AI Assistant**: VISION must deliver notifications (via Telegram Bot API, dashboard, and optional audio alerts) even when the owner's Windows 11 laptop is shut down or sleeping, while keeping local Windows development intact and avoiding vendor lock-in or unapproved paid services.
+
 
 ## Completed in Phase 1 (Core v0.1)
 - Python 3.12.10 installed and `.venv` configured.

@@ -17,9 +17,21 @@ class VisionOrchestrator:
     @staticmethod
     def detect_intent(message: str) -> str:
         text = message.lower()
-        if any(k in text for k in ("task", "todo", "remind", "schedule")):
+        if any(
+            k in text
+            for k in (
+                "eligible",
+                "eligibility",
+                "can i apply",
+                "apply for",
+                "cutoff",
+                "verify before applying",
+            )
+        ):
+            return "exam_eligibility"
+        if any(k in text for k in ("task", "todo", "remind", "reminder")):
             return "secretary"
-        if any(k in text for k in ("exam", "tnpsc", "gate", "ssc", "study", "syllabus")):
+        if any(k in text for k in ("exam", "tnpsc", "gate", "ssc", "study", "syllabus", "schedule")):
             return "exam_mentor"
         if any(k in text for k in ("job", "vlsi", "pcb", "embedded", "salary", "resume")):
             return "job_intelligence"
@@ -55,7 +67,24 @@ class VisionOrchestrator:
             f"upcoming_reminders={upcoming_reminders}, pending_approvals={pending_approvals}, "
             f"channel={channel}."
         )
-        result = self.ai.generate_reply(prompt=message, system_instruction=system_instruction)
+        fallback_context = {
+            "intent": intent,
+            "profile": {
+                "primary_exam": profile.primary_exam,
+                "current_status": profile.current_status,
+                "expected_graduation": profile.expected_graduation,
+                "daily_exam_study_hours": profile.daily_exam_study_hours,
+                "eligibility_strict_mode": profile.eligibility_strict_mode,
+            },
+            "pending_tasks": pending_tasks,
+            "upcoming_reminders": upcoming_reminders,
+            "pending_approvals": pending_approvals,
+        }
+        result = self.ai.generate_reply(
+            prompt=message,
+            system_instruction=system_instruction,
+            fallback_context=fallback_context,
+        )
         return ChatResponse(
             reply=result.text,
             mode=result.mode,
