@@ -15,8 +15,8 @@
 - [x] Create Phase 1 Git checkpoint
 
 ## Next Phase
-- [ ] Phase 1.1 (Pending Confirmation): Context-aware local fallback for eligibility/study/tasks + 3 new tests
-- [ ] Phase 2: AI Foundation & Orchestrator (Full Gemini tool-calling, Agent Memory, and Approval Engine)
+- [x] Phase 1.1: Context-aware local fallback for eligibility/study/tasks + 3 new tests (`6761af9`)
+- [~] Phase 2: AI Foundation & Orchestrator (AI abstraction, Persistent Conversation History, Long-Term Agent Memory, Structured Clarifications, Tamil/English/Tanglish, Memory Controls & Export)
 
 ## Planned Cloud Deployment Track (Blocked until Owner Approval & Core Phases)
 - [ ] Design & approve portable 24/7 cloud architecture (no paid services without approval)
