@@ -270,6 +270,61 @@
               </form>
             </div>
           </div>
+
+          <!-- Job Shortlist & Transparent Scoring (Stage 4.2) -->
+          <div class="col-12">
+            <div class="vision-card p-3">
+              <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+                <h5 class="mb-0">Job Shortlist, Transparent Scoring &amp; Duplicate Check</h5>
+                <div class="d-flex flex-wrap gap-2">
+                  <input id="jobSearchInput" type="search" class="form-control form-control-sm w-auto" placeholder="Search jobs..." />
+                  <select id="jobEligFilter" class="form-select form-select-sm w-auto">
+                    <option value="">All Statuses</option>
+                    <option value="ELIGIBLE">Eligible Only</option>
+                    <option value="NEEDS_CLARIFICATION">Needs Clarification</option>
+                    <option value="INELIGIBLE">Ineligible</option>
+                  </select>
+                </div>
+              </div>
+              <form id="addJobForm" class="row g-2 mb-3 small">
+                <div class="col-md-3">
+                  <input id="jobCompany" type="text" class="form-control form-control-sm" placeholder="Company" required />
+                </div>
+                <div class="col-md-3">
+                  <input id="jobRole" type="text" class="form-control form-control-sm" placeholder="Role title (e.g. VLSI Intern)" required />
+                </div>
+                <div class="col-md-2">
+                  <input id="jobLocation" type="text" class="form-control form-control-sm" placeholder="Location" />
+                </div>
+                <div class="col-md-2">
+                  <input id="jobDomain" type="text" class="form-control form-control-sm" placeholder="Domain (VLSI/PCB)" />
+                </div>
+                <div class="col-md-2">
+                  <input id="jobSalaryMin" type="number" class="form-control form-control-sm" placeholder="Salary INR/mo" />
+                </div>
+                <div class="col-md-3">
+                  <input id="jobQual" type="text" class="form-control form-control-sm" placeholder="Qualification (e.g. B.E. ECE)" />
+                </div>
+                <div class="col-md-3">
+                  <input id="jobSkills" type="text" class="form-control form-control-sm" placeholder="Mandatory skills (comma-sep)" />
+                </div>
+                <div class="col-md-2">
+                  <select id="jobFinalYear" class="form-select form-select-sm">
+                    <option value="">Final-year?</option>
+                    <option value="true">Final-year OK</option>
+                    <option value="false">Graduated Only</option>
+                  </select>
+                </div>
+                <div class="col-md-2">
+                  <input id="jobUrl" type="url" class="form-control form-control-sm" placeholder="https://..." />
+                </div>
+                <div class="col-md-2 d-grid">
+                  <button type="submit" class="btn btn-sm btn-info text-dark fw-semibold">Add &amp; Score</button>
+                </div>
+              </form>
+              <div id="jobsList" class="d-flex flex-column gap-2 small"></div>
+            </div>
+          </div>
         </div>
       </section>
 

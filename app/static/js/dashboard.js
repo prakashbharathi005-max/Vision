@@ -585,6 +585,55 @@ async function loadJobIntelligence() {
     state.candidateProfile = cand;
     renderResumes();
     populateCandidateProfile(cand);
+    await loadJobs();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function loadJobs() {
+  const box = document.getElementById("jobsList");
+  if (!box) return;
+  const search = document.getElementById("jobSearchInput")?.value.trim() || "";
+  const elig = document.getElementById("jobEligFilter")?.value || "";
+  const qs = new URLSearchParams();
+  if (search) qs.set("search", search);
+  if (elig) qs.set("eligibility_status", elig);
+  try {
+    const rows = await apiFetch(`/api/v1/jobs?${qs.toString()}`);
+    const statusColor = {
+      ELIGIBLE: "success",
+      INELIGIBLE: "danger",
+      NEEDS_CLARIFICATION: "warning",
+      INSUFFICIENT_INFORMATION: "secondary",
+    };
+    box.innerHTML =
+      rows
+        .map((row) => {
+          const o = row.opportunity;
+          const ev = row.evaluation;
+          const bd = ev.score_breakdown || {};
+          const cov = bd._coverage;
+          const parts = Object.entries(bd)
+            .filter(([k]) => k !== "_coverage")
+            .map(([k, v]) => `<span class="badge text-bg-dark border border-secondary me-1">${escapeHtml(k)}: ${v.score}/${v.max} (${escapeHtml(v.status || "")})</span>`)
+            .join("");
+          const covBadge = cov ? `<span class="badge text-bg-secondary me-1">Coverage: ${cov.coverage_pct}%</span>` : "";
+          return `
+          <div class="border border-secondary-subtle rounded p-2">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+              <div>
+                <span class="badge text-bg-${statusColor[ev.status] || "secondary"} me-1">${escapeHtml(ev.status)}</span>
+                <span class="badge text-bg-${ev.is_recommended ? "info text-dark" : "dark border border-secondary"} me-1">${escapeHtml(ev.suitability_verdict)}</span>
+                <strong>${escapeHtml(o.role_title)}</strong> at <strong>${escapeHtml(o.company)}</strong>
+                <div class="text-secondary">${escapeHtml(o.location || "Location unspecified")} &bull; ${escapeHtml(o.domain || "General")} &bull; Score: <strong>${ev.score_total}/100</strong></div>
+              </div>
+            </div>
+            <div class="mt-2">${covBadge}${parts}</div>
+            <div class="mt-1 text-secondary">${escapeHtml(ev.explanation)}</div>
+          </div>`;
+        })
+        .join("") || `<div class="text-secondary py-2">No job opportunities added yet.</div>`;
   } catch (err) {
     showToast(err.message, "danger");
   }
@@ -761,6 +810,47 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("remViewFilter")?.addEventListener("change", loadAll);
   document.getElementById("notifFilterMode")?.addEventListener("change", loadNotifications);
   document.getElementById("notifPriorityFilter")?.addEventListener("change", loadNotifications);
+  document.getElementById("jobSearchInput")?.addEventListener("input", loadJobs);
+  document.getElementById("jobEligFilter")?.addEventListener("change", loadJobs);
+
+  document.getElementById("addJobForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fyVal = document.getElementById("jobFinalYear").value;
+    const salRaw = document.getElementById("jobSalaryMin").value;
+    const skills = document
+      .getElementById("jobSkills")
+      .value.split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    try {
+      const res = await apiFetch("/api/v1/jobs", {
+        method: "POST",
+        body: JSON.stringify({
+          company: document.getElementById("jobCompany").value.trim(),
+          role_title: document.getElementById("jobRole").value.trim(),
+          location: document.getElementById("jobLocation").value.trim(),
+          domain: document.getElementById("jobDomain").value.trim(),
+          salary_min_inr: salRaw ? Number(salRaw) : null,
+          required_qualification: document.getElementById("jobQual").value.trim(),
+          mandatory_skills: skills,
+          final_year_accepted: fyVal === "true" ? true : fyVal === "false" ? false : null,
+          requires_completed_degree: fyVal === "false" ? true : null,
+          fresher_accepted: true,
+          application_url: document.getElementById("jobUrl").value.trim(),
+        }),
+      });
+      e.target.reset();
+      showToast(
+        res.is_duplicate
+          ? "Duplicate job detected — linked to existing listing."
+          : `Job added & scored (${res.evaluation.score_total}/100, ${res.evaluation.status}).`,
+        res.is_duplicate ? "warning" : "success"
+      );
+      await loadJobs();
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
 
   document.getElementById("resumeUploadForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();

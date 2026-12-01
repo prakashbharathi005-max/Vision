@@ -11,7 +11,7 @@ from app import __version__
 from app.agents.orchestrator import VisionOrchestrator
 from app.config import get_settings
 from app.database import get_db
-from app.models.core import Approval, AuditLog, Notification, NotificationStatus, OfficialNotice, OfficialSource, Reminder, SourceCheckLog, Task
+from app.models.core import Approval, AuditLog, EligibilityCheck, Notification, NotificationStatus, OfficialNotice, OfficialSource, Opportunity, Reminder, SourceCheckLog, Task
 from app.schemas.core import (
     ApprovalCreate,
     ApprovalDecision,
@@ -31,6 +31,10 @@ from app.schemas.core import (
     NotificationOut,
     OfficialNoticeOut,
     OfficialSourceOut,
+    OpportunityCreate,
+    OpportunityCreateResponse,
+    OpportunityOut,
+    OpportunityWithEvaluationOut,
     ReminderCreate,
     ReminderOut,
     ReminderParseRequest,
@@ -69,6 +73,7 @@ from app.services.memory_service import (
 )
 from app.services.candidate_service import get_or_create_candidate_profile, update_candidate_profile
 from app.services.eligibility_service import evaluate_eligibility
+from app.services.job_scoring_service import create_or_detect_duplicate_opportunity, evaluate_opportunity
 from app.services.notification_service import retry_failed_notification
 from app.services.official_monitor_service import seed_official_sources
 from app.services.profile_service import get_or_create_profile, update_profile
@@ -665,9 +670,7 @@ def put_candidate_profile(payload: CandidateProfileUpdate, db: Session = Depends
     return _candidate_to_out(update_candidate_profile(db, payload, actor="dashboard"))
 
 
-@router.post("/eligibility/evaluate", response_model=EligibilityCheckOut)
-def post_evaluate_eligibility(payload: EligibilityEvaluateRequest, db: Session = Depends(get_db)):
-    chk = evaluate_eligibility(db, payload, actor="dashboard")
+def _eval_to_out(chk) -> EligibilityCheckOut:
     return EligibilityCheckOut(
         id=chk.id,
         opportunity_id=chk.opportunity_id,
@@ -680,5 +683,103 @@ def post_evaluate_eligibility(payload: EligibilityEvaluateRequest, db: Session =
         missing_information=json.loads(chk.missing_information_json or "[]"),
         explanation=chk.explanation,
         evidence=json.loads(chk.evidence_json or "{}"),
+        score_total=chk.score_total,
+        score_breakdown=json.loads(chk.score_breakdown_json or "{}"),
+        suitability_verdict=chk.suitability_verdict,
+        is_recommended=chk.is_recommended,
         evaluated_at=chk.evaluated_at,
     )
+
+
+def _opp_to_out(o: Opportunity) -> OpportunityOut:
+    return OpportunityOut(
+        id=o.id,
+        source_name=o.source_name,
+        source_job_id=o.source_job_id,
+        company=o.company,
+        role_title=o.role_title,
+        location=o.location,
+        work_mode=o.work_mode,
+        job_type=o.job_type,
+        domain=o.domain,
+        salary_min_inr=o.salary_min_inr,
+        salary_max_inr=o.salary_max_inr,
+        salary_text=o.salary_text,
+        required_qualification=o.required_qualification,
+        requires_completed_degree=o.requires_completed_degree,
+        final_year_accepted=o.final_year_accepted,
+        fresher_accepted=o.fresher_accepted,
+        min_experience_years=o.min_experience_years,
+        mandatory_skills=json.loads(o.mandatory_skills_json or "[]"),
+        preferred_skills=json.loads(o.preferred_skills_json or "[]"),
+        application_url=o.application_url,
+        posted_at=o.posted_at,
+        deadline=o.deadline,
+        discovered_at=o.discovered_at,
+    )
+
+
+@router.post("/eligibility/evaluate", response_model=EligibilityCheckOut)
+def post_evaluate_eligibility(payload: EligibilityEvaluateRequest, db: Session = Depends(get_db)):
+    return _eval_to_out(evaluate_eligibility(db, payload, actor="dashboard"))
+
+
+@router.post("/jobs", response_model=OpportunityCreateResponse, status_code=status.HTTP_201_CREATED)
+def post_job_opportunity(payload: OpportunityCreate, db: Session = Depends(get_db)):
+    opp, chk, is_dup = create_or_detect_duplicate_opportunity(db, payload, actor="dashboard")
+    return OpportunityCreateResponse(
+        is_duplicate=is_dup,
+        opportunity=_opp_to_out(opp),
+        evaluation=_eval_to_out(chk),
+    )
+
+
+@router.get("/jobs", response_model=List[OpportunityWithEvaluationOut])
+def get_job_opportunities(
+    eligibility_status: str | None = None,
+    recommended_only: bool = False,
+    search: str | None = None,
+    db: Session = Depends(get_db),
+):
+    opps = db.query(Opportunity).order_by(Opportunity.discovered_at.desc(), Opportunity.id.desc()).all()
+    results: list[OpportunityWithEvaluationOut] = []
+    q = (search or "").strip().lower()
+    for o in opps:
+        if q and q not in f"{o.company} {o.role_title} {o.domain} {o.location}".lower():
+            continue
+        chk = (
+            db.query(EligibilityCheck)
+            .filter(EligibilityCheck.opportunity_id == o.id)
+            .order_by(EligibilityCheck.evaluated_at.desc(), EligibilityCheck.id.desc())
+            .first()
+        )
+        if chk is None:
+            chk = evaluate_opportunity(db, o.id, actor="system")
+        if eligibility_status and chk.status != eligibility_status:
+            continue
+        if recommended_only and not chk.is_recommended:
+            continue
+        results.append(OpportunityWithEvaluationOut(opportunity=_opp_to_out(o), evaluation=_eval_to_out(chk)))
+    results.sort(key=lambda x: (x.evaluation.is_recommended, x.evaluation.score_total), reverse=True)
+    return results
+
+
+@router.get("/jobs/{opportunity_id}", response_model=OpportunityWithEvaluationOut)
+def get_job_opportunity_detail(opportunity_id: int, db: Session = Depends(get_db)):
+    opp = db.get(Opportunity, opportunity_id)
+    if opp is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Opportunity not found")
+    chk = (
+        db.query(EligibilityCheck)
+        .filter(EligibilityCheck.opportunity_id == opp.id)
+        .order_by(EligibilityCheck.evaluated_at.desc(), EligibilityCheck.id.desc())
+        .first()
+    )
+    if chk is None:
+        chk = evaluate_opportunity(db, opp.id, actor="system")
+    return OpportunityWithEvaluationOut(opportunity=_opp_to_out(opp), evaluation=_eval_to_out(chk))
+
+
+@router.post("/jobs/{opportunity_id}/evaluate", response_model=EligibilityCheckOut)
+def post_re_evaluate_job(opportunity_id: int, resume_id: int | None = None, db: Session = Depends(get_db)):
+    return _eval_to_out(evaluate_opportunity(db, opportunity_id, resume_id=resume_id, actor="dashboard"))

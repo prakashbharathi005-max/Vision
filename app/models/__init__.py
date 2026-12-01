@@ -16,6 +16,7 @@ from app.models.core import (
     NotificationStatus,
     OfficialNotice,
     OfficialSource,
+    Opportunity,
     PendingClarification,
     Reminder,
     ReminderStatus,
@@ -50,6 +51,7 @@ __all__ = [
     "SourceCheckLog",
     "Resume",
     "CandidateProfile",
+    "Opportunity",
     "EligibilityCheck",
     "EligibilityStatus",
 ]

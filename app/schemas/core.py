@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.core import ApprovalStatus, TaskPriority, TaskStatus
 
@@ -461,4 +461,80 @@ class EligibilityCheckOut(BaseModel):
     missing_information: list[str]
     explanation: str
     evidence: dict[str, Any]
+    score_total: float = 0.0
+    score_breakdown: dict[str, Any] = Field(default_factory=dict)
+    suitability_verdict: str = "UNSCORED"
+    is_recommended: bool = False
     evaluated_at: datetime
+
+
+class OpportunityCreate(BaseModel):
+    source_name: str = Field(default="manual", max_length=120)
+    source_job_id: str = Field(default="", max_length=120)
+    company: str = Field(min_length=1, max_length=160)
+    role_title: str = Field(min_length=1, max_length=200)
+    location: str = Field(default="", max_length=160)
+    work_mode: str = Field(default="", max_length=64)
+    job_type: str = Field(default="Full-time", max_length=64)
+    domain: str = Field(default="", max_length=120)
+    salary_min_inr: Optional[int] = Field(default=None, ge=0)
+    salary_max_inr: Optional[int] = Field(default=None, ge=0)
+    salary_text: str = Field(default="", max_length=120)
+    required_qualification: str = Field(default="", max_length=200)
+    requires_completed_degree: Optional[bool] = None
+    final_year_accepted: Optional[bool] = None
+    fresher_accepted: Optional[bool] = None
+    min_experience_years: Optional[float] = Field(default=None, ge=0)
+    mandatory_skills: list[str] = Field(default_factory=list)
+    preferred_skills: list[str] = Field(default_factory=list)
+    application_url: str = Field(default="", max_length=500)
+    posted_at: str = Field(default="unknown", max_length=64)
+    deadline: str = Field(default="unknown", max_length=64)
+    description_excerpt: str = Field(default="", max_length=1000)
+
+    @model_validator(mode="after")
+    def _validate_salary_range(self):
+        if (
+            self.salary_min_inr is not None
+            and self.salary_max_inr is not None
+            and self.salary_min_inr > self.salary_max_inr
+        ):
+            raise ValueError("salary_min_inr cannot be greater than salary_max_inr")
+        return self
+
+
+class OpportunityOut(BaseModel):
+    id: int
+    source_name: str
+    source_job_id: str
+    company: str
+    role_title: str
+    location: str
+    work_mode: str
+    job_type: str
+    domain: str
+    salary_min_inr: Optional[int]
+    salary_max_inr: Optional[int]
+    salary_text: str
+    required_qualification: str
+    requires_completed_degree: Optional[bool]
+    final_year_accepted: Optional[bool]
+    fresher_accepted: Optional[bool]
+    min_experience_years: Optional[float]
+    mandatory_skills: list[str]
+    preferred_skills: list[str]
+    application_url: str
+    posted_at: str
+    deadline: str
+    discovered_at: datetime
+
+
+class OpportunityWithEvaluationOut(BaseModel):
+    opportunity: OpportunityOut
+    evaluation: EligibilityCheckOut
+
+
+class OpportunityCreateResponse(BaseModel):
+    is_duplicate: bool
+    opportunity: OpportunityOut
+    evaluation: EligibilityCheckOut

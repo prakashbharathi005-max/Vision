@@ -6,6 +6,7 @@ from enum import Enum
 from sqlalchemy import (
     Boolean,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -510,14 +511,60 @@ class EligibilityStatus(str, Enum):
     INSUFFICIENT_INFORMATION = "INSUFFICIENT_INFORMATION"
 
 
+class Opportunity(Base):
+    __tablename__ = "opportunities"
+    __table_args__ = (
+        Index("ix_opportunities_dedup_hash", "dedup_hash", unique=True),
+        Index("ix_opportunities_canonical_url", "canonical_url"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source_name: Mapped[str] = mapped_column(String(120), default="manual")
+    source_job_id: Mapped[str] = mapped_column(String(120), default="")
+    company: Mapped[str] = mapped_column(String(160), nullable=False)
+    role_title: Mapped[str] = mapped_column(String(200), nullable=False)
+    location: Mapped[str] = mapped_column(String(160), default="")
+    work_mode: Mapped[str] = mapped_column(String(64), default="")
+    job_type: Mapped[str] = mapped_column(String(64), default="Full-time")
+    domain: Mapped[str] = mapped_column(String(120), default="")
+    salary_min_inr: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    salary_max_inr: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    salary_text: Mapped[str] = mapped_column(String(120), default="")
+    required_qualification: Mapped[str] = mapped_column(String(200), default="")
+    requires_completed_degree: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    final_year_accepted: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    fresher_accepted: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    min_experience_years: Mapped[float | None] = mapped_column(Float, nullable=True)
+    mandatory_skills_json: Mapped[str] = mapped_column(Text, default="[]")
+    preferred_skills_json: Mapped[str] = mapped_column(Text, default="[]")
+    application_url: Mapped[str] = mapped_column(String(500), default="")
+    canonical_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    dedup_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    posted_at: Mapped[str] = mapped_column(String(64), default="unknown")
+    deadline: Mapped[str] = mapped_column(String(64), default="unknown")
+    description_excerpt: Mapped[str] = mapped_column(Text, default="")
+    discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    evaluations: Mapped[list["EligibilityCheck"]] = relationship(
+        "EligibilityCheck",
+        back_populates="opportunity",
+        cascade="all, delete-orphan",
+    )
+
+
 class EligibilityCheck(Base):
     __tablename__ = "eligibility_checks"
     __table_args__ = (
         Index("ix_eligibility_checks_candidate_eval", "candidate_profile_id", "evaluated_at"),
+        Index("ix_eligibility_checks_opportunity", "opportunity_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    opportunity_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    opportunity_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("opportunities.id", ondelete="CASCADE"),
+        nullable=True,
+    )
     resume_id: Mapped[int | None] = mapped_column(
         Integer,
         ForeignKey("resumes.id", ondelete="SET NULL"),
@@ -535,4 +582,10 @@ class EligibilityCheck(Base):
     missing_information_json: Mapped[str] = mapped_column(Text, default="[]")
     explanation: Mapped[str] = mapped_column(Text, default="")
     evidence_json: Mapped[str] = mapped_column(Text, default="{}")
+    score_total: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
+    score_breakdown_json: Mapped[str] = mapped_column(Text, default="{}", server_default="{}")
+    suitability_verdict: Mapped[str] = mapped_column(String(64), default="UNSCORED", server_default="UNSCORED")
+    is_recommended: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    opportunity: Mapped[Opportunity | None] = relationship("Opportunity", back_populates="evaluations")
