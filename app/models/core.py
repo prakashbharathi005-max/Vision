@@ -338,3 +338,93 @@ class PendingClarification(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class OfficialSource(Base):
+    __tablename__ = "official_sources"
+    __table_args__ = (
+        Index("ix_official_sources_url", "official_url", unique=True),
+        Index("ix_official_sources_body", "body_name"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    body_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    official_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    allowed_domain: Mapped[str] = mapped_column(String(120), nullable=False)
+    category: Mapped[str] = mapped_column(String(64), default="government_exam")
+    is_official: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    min_interval_seconds: Mapped[int] = mapped_column(Integer, default=3600)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_hash: Mapped[str] = mapped_column(String(64), default="")
+    last_status: Mapped[str] = mapped_column(String(32), default="NEVER_CHECKED")
+    last_error: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+        onupdate=utcnow,
+    )
+
+    notices: Mapped[list["OfficialNotice"]] = relationship(
+        "OfficialNotice",
+        back_populates="source",
+        cascade="all, delete-orphan",
+    )
+    check_logs: Mapped[list["SourceCheckLog"]] = relationship(
+        "SourceCheckLog",
+        back_populates="source",
+        cascade="all, delete-orphan",
+    )
+
+
+class OfficialNotice(Base):
+    __tablename__ = "official_notices"
+    __table_args__ = (
+        Index("ix_official_notices_content_hash", "content_hash", unique=True),
+        Index("ix_official_notices_source_detected", "source_id", "detected_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("official_sources.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    notice_type: Mapped[str] = mapped_column(String(32), default="new_notice")
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    published_date: Mapped[str] = mapped_column(String(64), default="unknown")
+    vacancy_details: Mapped[str] = mapped_column(String(200), default="unknown")
+    application_start: Mapped[str] = mapped_column(String(64), default="unknown")
+    application_end: Mapped[str] = mapped_column(String(64), default="unknown")
+    document_url: Mapped[str] = mapped_column(String(500), default="")
+    source_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    extracted_excerpt: Mapped[str] = mapped_column(Text, default="")
+    is_confirmed: Mapped[bool] = mapped_column(Boolean, default=True)
+    detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    source: Mapped[OfficialSource] = relationship("OfficialSource", back_populates="notices")
+
+
+class SourceCheckLog(Base):
+    __tablename__ = "source_check_logs"
+    __table_args__ = (
+        Index("ix_source_check_logs_source_checked", "source_id", "checked_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("official_sources.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    content_hash: Mapped[str] = mapped_column(String(64), default="")
+    error_message: Mapped[str] = mapped_column(Text, default="")
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    source: Mapped[OfficialSource] = relationship("OfficialSource", back_populates="check_logs")

@@ -10,7 +10,7 @@ from app import __version__
 from app.agents.orchestrator import VisionOrchestrator
 from app.config import get_settings
 from app.database import get_db
-from app.models.core import Approval, AuditLog, Reminder, Task
+from app.models.core import Approval, AuditLog, OfficialNotice, OfficialSource, Reminder, SourceCheckLog, Task
 from app.schemas.core import (
     ApprovalCreate,
     ApprovalDecision,
@@ -23,6 +23,8 @@ from app.schemas.core import (
     MemoryCreate,
     MemoryOut,
     MemoryUpdate,
+    OfficialNoticeOut,
+    OfficialSourceOut,
     ReminderCreate,
     ReminderOut,
     ReminderParseRequest,
@@ -31,6 +33,7 @@ from app.schemas.core import (
     ReminderSnoozeRequest,
     ReminderUpdate,
     SettingsStatusOut,
+    SourceStatusDetailOut,
     TaskCreate,
     TaskOut,
     TaskUpdate,
@@ -56,6 +59,7 @@ from app.services.memory_service import (
     update_memory,
     upsert_memory,
 )
+from app.services.official_monitor_service import seed_official_sources
 from app.services.profile_service import get_or_create_profile, update_profile
 from app.services.reminder_service import (
     complete_reminder,
@@ -440,3 +444,34 @@ def delete_conversations(db: Session = Depends(get_db)):
 @router.get("/clarifications", response_model=List[ClarificationOut])
 def get_clarifications(status_filter: str | None = None, db: Session = Depends(get_db)):
     return list_clarifications(db, status_filter=status_filter)
+
+
+@router.get("/sources", response_model=List[OfficialSourceOut])
+def list_official_sources(db: Session = Depends(get_db)):
+    return seed_official_sources(db)
+
+
+@router.get("/sources/updates", response_model=List[OfficialNoticeOut])
+def list_official_updates(limit: int = 50, db: Session = Depends(get_db)):
+    safe_limit = max(1, min(limit, 200))
+    return (
+        db.query(OfficialNotice)
+        .order_by(OfficialNotice.detected_at.desc(), OfficialNotice.id.desc())
+        .limit(safe_limit)
+        .all()
+    )
+
+
+@router.get("/sources/{source_id}/status", response_model=SourceStatusDetailOut)
+def get_official_source_status(source_id: int, db: Session = Depends(get_db)):
+    source = db.get(OfficialSource, source_id)
+    if source is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Official source not found")
+    logs = (
+        db.query(SourceCheckLog)
+        .filter(SourceCheckLog.source_id == source_id)
+        .order_by(SourceCheckLog.checked_at.desc(), SourceCheckLog.id.desc())
+        .limit(10)
+        .all()
+    )
+    return SourceStatusDetailOut(source=source, recent_logs=logs)

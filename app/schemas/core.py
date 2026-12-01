@@ -277,3 +277,58 @@ class AuditLogOut(BaseModel):
     entity_id: str
     details: str
     created_at: datetime
+
+
+class OfficialSourceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    body_name: str
+    name: str
+    official_url: str
+    allowed_domain: str
+    category: str
+    is_official: bool
+    is_enabled: bool
+    min_interval_seconds: int
+    last_checked_at: Optional[datetime]
+    last_success_at: Optional[datetime]
+    last_hash: str
+    last_status: str
+    last_error: str
+
+
+class OfficialNoticeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    source_id: int
+    notice_type: str
+    title: str
+    published_date: str
+    vacancy_details: str
+    application_start: str
+    application_end: str
+    document_url: str
+    source_url: str
+    content_hash: str
+    extracted_excerpt: str
+    is_confirmed: bool
+    detected_at: datetime
+
+
+class SourceCheckLogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    source_id: int
+    status: str
+    http_status: Optional[int]
+    content_hash: str
+    error_message: str
+    checked_at: datetime
+
+
+class SourceStatusDetailOut(BaseModel):
+    source: OfficialSourceOut
+    recent_logs: list[SourceCheckLogOut]
