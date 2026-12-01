@@ -15,6 +15,7 @@ from app.database import Base, SessionLocal, engine
 from app.integrations.telegram.bot import build_telegram_application
 from app.routes.api import public_router as api_public_router, router as api_router
 from app.services.profile_service import get_or_create_profile
+from app.services.source_init_service import initialize_source_registries
 
 logger = logging.getLogger("vision.main")
 APP_DIR = Path(__file__).resolve().parent
@@ -27,6 +28,7 @@ async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
     with SessionLocal() as db:
         get_or_create_profile(db)
+        initialize_source_registries(db)
 
     telegram_app = build_telegram_application()
     if telegram_app is not None:

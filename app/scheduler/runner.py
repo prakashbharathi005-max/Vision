@@ -25,6 +25,7 @@ from app.scheduler.jobs import (
     run_official_scan_job,
     run_weekly_review_job,
 )
+from app.services.source_init_service import initialize_source_registries
 
 
 class SchedulerAlreadyRunningError(RuntimeError):
@@ -179,6 +180,8 @@ def start_scheduler(
     lock = SchedulerInstanceLock(lock_path or cfg.scheduler_lock_file)
     lock.acquire()
     try:
+        with session_factory() as db:
+            initialize_source_registries(db)
         scheduler = build_scheduler(settings=cfg, session_factory=session_factory)
         scheduler.start()
         logger.info("VISION standalone scheduler started (timezone=%s, jobs=%d).", cfg.timezone, len(scheduler.get_jobs()))
