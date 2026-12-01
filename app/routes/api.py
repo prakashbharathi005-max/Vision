@@ -11,7 +11,7 @@ from app import __version__
 from app.agents.orchestrator import VisionOrchestrator
 from app.config import get_settings
 from app.database import get_db
-from app.models.core import Approval, AuditLog, EligibilityCheck, Notification, NotificationStatus, OfficialNotice, OfficialSource, Opportunity, Reminder, SourceCheckLog, Task
+from app.models.core import Approval, AuditLog, EligibilityCheck, JobDiscoveryRun, JobSource, Notification, NotificationStatus, OfficialNotice, OfficialSource, Opportunity, Reminder, SourceCheckLog, Task
 from app.schemas.core import (
     ApprovalCreate,
     ApprovalDecision,
@@ -25,6 +25,11 @@ from app.schemas.core import (
     ConversationMessageOut,
     EligibilityCheckOut,
     EligibilityEvaluateRequest,
+    JobDiscoveryRunOut,
+    JobDiscoveryScanRequest,
+    JobSourceCreate,
+    JobSourceOut,
+    JobSourceUpdate,
     MemoryCreate,
     MemoryOut,
     MemoryUpdate,
@@ -73,6 +78,12 @@ from app.services.memory_service import (
 )
 from app.services.candidate_service import get_or_create_candidate_profile, update_candidate_profile
 from app.services.eligibility_service import evaluate_eligibility
+from app.services.job_discovery_service import (
+    create_job_source,
+    run_job_discovery_scan,
+    seed_job_sources,
+    update_job_source,
+)
 from app.services.job_scoring_service import create_or_detect_duplicate_opportunity, evaluate_opportunity
 from app.services.notification_service import retry_failed_notification
 from app.services.official_monitor_service import seed_official_sources
@@ -737,7 +748,13 @@ def post_job_opportunity(payload: OpportunityCreate, db: Session = Depends(get_d
 @router.get("/jobs", response_model=List[OpportunityWithEvaluationOut])
 def get_job_opportunities(
     eligibility_status: str | None = None,
+    suitability_verdict: str | None = None,
     recommended_only: bool = False,
+    domain: str | None = None,
+    location: str | None = None,
+    source_name: str | None = None,
+    fresher_only: bool = False,
+    min_salary: int | None = None,
     search: str | None = None,
     db: Session = Depends(get_db),
 ):
@@ -745,8 +762,20 @@ def get_job_opportunities(
     results: list[OpportunityWithEvaluationOut] = []
     q = (search or "").strip().lower()
     for o in opps:
-        if q and q not in f"{o.company} {o.role_title} {o.domain} {o.location}".lower():
+        if q and q not in f"{o.company} {o.role_title} {o.domain} {o.location} {o.description_excerpt}".lower():
             continue
+        if domain and domain.strip().lower() not in f"{o.domain} {o.role_title}".lower():
+            continue
+        if location and location.strip().lower() not in o.location.lower():
+            continue
+        if source_name and source_name.strip().lower() not in o.source_name.lower():
+            continue
+        if fresher_only and o.fresher_accepted is not True and o.final_year_accepted is not True:
+            continue
+        if min_salary is not None:
+            sal = o.salary_max_inr if o.salary_max_inr is not None else o.salary_min_inr
+            if sal is None or sal < min_salary:
+                continue
         chk = (
             db.query(EligibilityCheck)
             .filter(EligibilityCheck.opportunity_id == o.id)
@@ -756,6 +785,8 @@ def get_job_opportunities(
         if chk is None:
             chk = evaluate_opportunity(db, o.id, actor="system")
         if eligibility_status and chk.status != eligibility_status:
+            continue
+        if suitability_verdict and chk.suitability_verdict != suitability_verdict:
             continue
         if recommended_only and not chk.is_recommended:
             continue
@@ -783,3 +814,38 @@ def get_job_opportunity_detail(opportunity_id: int, db: Session = Depends(get_db
 @router.post("/jobs/{opportunity_id}/evaluate", response_model=EligibilityCheckOut)
 def post_re_evaluate_job(opportunity_id: int, resume_id: int | None = None, db: Session = Depends(get_db)):
     return _eval_to_out(evaluate_opportunity(db, opportunity_id, resume_id=resume_id, actor="dashboard"))
+
+
+@router.get("/job-sources", response_model=List[JobSourceOut])
+def get_job_sources(db: Session = Depends(get_db)):
+    return seed_job_sources(db)
+
+
+@router.post("/job-sources", response_model=JobSourceOut, status_code=status.HTTP_201_CREATED)
+def post_job_source(payload: JobSourceCreate, db: Session = Depends(get_db)):
+    return create_job_source(db, payload, actor="dashboard")
+
+
+@router.put("/job-sources/{source_id}", response_model=JobSourceOut)
+def put_job_source(source_id: int, payload: JobSourceUpdate, db: Session = Depends(get_db)):
+    return update_job_source(db, source_id, payload, actor="dashboard")
+
+
+@router.post("/job-discovery/scan", response_model=List[JobDiscoveryRunOut])
+def post_job_discovery_scan(
+    payload: JobDiscoveryScanRequest | None = None,
+    db: Session = Depends(get_db),
+):
+    req = payload or JobDiscoveryScanRequest()
+    return run_job_discovery_scan(db, source_id=req.source_id, force=req.force)
+
+
+@router.get("/job-discovery/status", response_model=List[JobDiscoveryRunOut])
+def get_job_discovery_status(limit: int = 20, db: Session = Depends(get_db)):
+    safe_limit = max(1, min(limit, 100))
+    return (
+        db.query(JobDiscoveryRun)
+        .order_by(JobDiscoveryRun.started_at.desc(), JobDiscoveryRun.id.desc())
+        .limit(safe_limit)
+        .all()
+    )

@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     morning_briefing_minute: int = 30
     exam_scan_hour: int = 7
     exam_scan_minute: int = 0
+    job_scan_hour: int = 8
+    job_scan_minute: int = 0
     daily_review_hour: int = 21
     daily_review_minute: int = 0
     weekly_review_day: str = "sun"

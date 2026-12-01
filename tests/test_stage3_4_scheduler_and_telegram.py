@@ -77,6 +77,7 @@ def test_scheduler_startup_shutdown_single_instance_and_jobs(client, tmp_path: P
             "notification_dispatcher",
             "morning_briefing",
             "official_exam_scan",
+            "job_discovery_scan",
             "daily_review",
             "weekly_review",
         }
@@ -87,7 +88,7 @@ def test_scheduler_startup_shutdown_single_instance_and_jobs(client, tmp_path: P
 
         # Re-building with same job IDs never duplicates jobs
         b2 = build_scheduler(session_factory=SessionLocal)
-        assert len(b2.get_jobs()) == 5
+        assert len(b2.get_jobs()) == 6
     finally:
         stop_scheduler(scheduler, lock)
 

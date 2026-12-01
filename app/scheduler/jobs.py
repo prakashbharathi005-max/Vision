@@ -21,6 +21,7 @@ from app.models.core import (
     TaskPriority,
     TaskStatus,
 )
+from app.services.job_discovery_service import run_job_discovery_scan
 from app.services.notification_service import (
     NotificationChannelAdapter,
     create_notification,
@@ -210,6 +211,19 @@ def run_official_scan_job(
                 check_source(db, src.id, http_session=http_session, force=False, now_utc=now)
 
     return _execute_with_session("official_exam_scan", session_factory, _work)
+
+
+def run_job_discovery_job(
+    session_factory: Callable[[], Session] = SessionLocal,
+    *,
+    now_utc: Optional[datetime] = None,
+    http_session=None,
+) -> bool:
+    def _work(db: Session) -> None:
+        now = _as_utc(now_utc or datetime.now(timezone.utc))
+        run_job_discovery_scan(db, http_session=http_session, force=False, now_utc=now)
+
+    return _execute_with_session("job_discovery_scan", session_factory, _work)
 
 
 def run_daily_review_job(

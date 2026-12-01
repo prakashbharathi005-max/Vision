@@ -10,6 +10,8 @@ from app.models.core import (
     ConversationMessage,
     EligibilityCheck,
     EligibilityStatus,
+    JobDiscoveryRun,
+    JobSource,
     Notification,
     NotificationDelivery,
     NotificationPriority,
@@ -54,4 +56,6 @@ __all__ = [
     "Opportunity",
     "EligibilityCheck",
     "EligibilityStatus",
+    "JobSource",
+    "JobDiscoveryRun",
 ]

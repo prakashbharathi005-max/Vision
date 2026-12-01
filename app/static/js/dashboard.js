@@ -586,6 +586,45 @@ async function loadJobIntelligence() {
     renderResumes();
     populateCandidateProfile(cand);
     await loadJobs();
+    await loadJobDiscovery();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function loadJobDiscovery() {
+  const srcBox = document.getElementById("jobSourcesList");
+  const runBox = document.getElementById("jobDiscoveryRunsList");
+  if (!srcBox || !runBox) return;
+  try {
+    const [sources, runs] = await Promise.all([
+      apiFetch("/api/v1/job-sources"),
+      apiFetch("/api/v1/job-discovery/status?limit=5"),
+    ]);
+    srcBox.innerHTML =
+      sources
+        .map(
+          (s) => `<div class="border-bottom border-secondary-subtle py-1 d-flex justify-content-between">
+            <span><strong>${escapeHtml(s.name)}</strong> (${escapeHtml(s.access_method)}) &mdash; <span class="badge text-bg-${s.compliance_status === "PERMITTED" ? "success" : "warning"}">${escapeHtml(s.compliance_status)}</span></span>
+            <span class="text-secondary">${escapeHtml(s.last_scan_status)}</span>
+          </div>`
+        )
+        .join("") || `<div class="text-secondary">No job sources configured.</div>`;
+    runBox.innerHTML =
+      runs.length > 0
+        ? `Recent scan: ${escapeHtml(runs[0].status)} (found=${runs[0].jobs_found}, new=${runs[0].new_jobs}, dup=${runs[0].duplicate_jobs})`
+        : "No discovery scans run yet.";
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function triggerJobDiscoveryScan() {
+  try {
+    await apiFetch("/api/v1/job-discovery/scan", { method: "POST", body: JSON.stringify({ force: false }) });
+    showToast("Job discovery scan completed.", "info");
+    await loadJobDiscovery();
+    await loadJobs();
   } catch (err) {
     showToast(err.message, "danger");
   }

@@ -152,6 +152,16 @@ def safe_fetch_url(
             raise MonitorSecurityError("PDF exceeds maximum allowed size limit")
         if "pdf" not in content_type and not raw_bytes.startswith(b"%PDF-"):
             raise MonitorSecurityError(f"Invalid PDF content-type '{content_type}' or header")
+    elif expected_kind == "json":
+        if len(raw_bytes) > MAX_HTML_BYTES:
+            raise MonitorSecurityError("JSON feed exceeds maximum allowed size limit")
+        if content_type and not any(t in content_type for t in ("application/json", "text/plain")):
+            raise MonitorSecurityError(f"Unsupported JSON content-type: '{content_type}'")
+    elif expected_kind == "xml":
+        if len(raw_bytes) > MAX_HTML_BYTES:
+            raise MonitorSecurityError("RSS/XML feed exceeds maximum allowed size limit")
+        if content_type and not any(t in content_type for t in ("xml", "text/plain")):
+            raise MonitorSecurityError(f"Unsupported XML/RSS content-type: '{content_type}'")
     else:
         if len(raw_bytes) > MAX_HTML_BYTES:
             raise MonitorSecurityError("HTML page exceeds maximum allowed size limit")

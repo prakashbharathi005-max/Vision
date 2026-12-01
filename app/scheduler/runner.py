@@ -19,6 +19,7 @@ from app.config import BASE_DIR, Settings, get_settings
 from app.database import SessionLocal
 from app.scheduler.jobs import (
     run_daily_review_job,
+    run_job_discovery_job,
     run_morning_briefing_job,
     run_notification_dispatcher_job,
     run_official_scan_job,
@@ -135,6 +136,13 @@ def build_scheduler(
         run_official_scan_job,
         trigger=CronTrigger(hour=cfg.exam_scan_hour, minute=cfg.exam_scan_minute, timezone=tz),
         id="official_exam_scan",
+        kwargs={"session_factory": session_factory},
+        **common_kwargs,
+    )
+    scheduler.add_job(
+        run_job_discovery_job,
+        trigger=CronTrigger(hour=cfg.job_scan_hour, minute=cfg.job_scan_minute, timezone=tz),
+        id="job_discovery_scan",
         kwargs={"session_factory": session_factory},
         **common_kwargs,
     )

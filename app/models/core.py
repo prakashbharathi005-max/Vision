@@ -543,6 +543,8 @@ class Opportunity(Base):
     posted_at: Mapped[str] = mapped_column(String(64), default="unknown")
     deadline: Mapped[str] = mapped_column(String(64), default="unknown")
     description_excerpt: Mapped[str] = mapped_column(Text, default="")
+    discovery_state: Mapped[str] = mapped_column(String(32), default="NEW", server_default="NEW")
+    last_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     evaluations: Mapped[list["EligibilityCheck"]] = relationship(
@@ -589,3 +591,52 @@ class EligibilityCheck(Base):
     evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     opportunity: Mapped[Opportunity | None] = relationship("Opportunity", back_populates="evaluations")
+
+
+class JobSource(Base):
+    __tablename__ = "job_sources"
+    __table_args__ = (
+        Index("ix_job_sources_url", "source_url", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    source_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    source_type: Mapped[str] = mapped_column(String(64), default="company_career")
+    allowed_domain: Mapped[str] = mapped_column(String(120), nullable=False)
+    access_method: Mapped[str] = mapped_column(String(32), default="html")
+    is_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    compliance_status: Mapped[str] = mapped_column(String(32), default="PERMITTED")
+    min_interval_seconds: Mapped[int] = mapped_column(Integer, default=3600)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_scan_status: Mapped[str] = mapped_column(String(32), default="NEVER_SCANNED")
+    last_error: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+        onupdate=utcnow,
+    )
+
+
+class JobDiscoveryRun(Base):
+    __tablename__ = "job_discovery_runs"
+    __table_args__ = (
+        Index("ix_job_discovery_runs_started", "started_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("job_sources.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    status: Mapped[str] = mapped_column(String(32), default="RUNNING")
+    jobs_found: Mapped[int] = mapped_column(Integer, default=0)
+    new_jobs: Mapped[int] = mapped_column(Integer, default=0)
+    updated_jobs: Mapped[int] = mapped_column(Integer, default=0)
+    duplicate_jobs: Mapped[int] = mapped_column(Integer, default=0)
+    error_message: Mapped[str] = mapped_column(Text, default="")
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

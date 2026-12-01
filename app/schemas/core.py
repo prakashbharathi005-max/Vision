@@ -538,3 +538,59 @@ class OpportunityCreateResponse(BaseModel):
     is_duplicate: bool
     opportunity: OpportunityOut
     evaluation: EligibilityCheckOut
+
+
+class JobSourceCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    source_url: str = Field(min_length=8, max_length=500)
+    source_type: str = Field(default="company_career", max_length=64)
+    allowed_domain: str = Field(min_length=3, max_length=120)
+    access_method: str = Field(default="html", pattern="^(api|rss|structured_json|html)$")
+    is_enabled: bool = True
+    compliance_status: str = Field(default="PERMITTED", max_length=32)
+    min_interval_seconds: int = Field(default=3600, ge=60, le=86400)
+
+
+class JobSourceUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=160)
+    is_enabled: Optional[bool] = None
+    compliance_status: Optional[str] = Field(default=None, max_length=32)
+    min_interval_seconds: Optional[int] = Field(default=None, ge=60, le=86400)
+
+
+class JobSourceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    source_url: str
+    source_type: str
+    allowed_domain: str
+    access_method: str
+    is_enabled: bool
+    compliance_status: str
+    min_interval_seconds: int
+    last_checked_at: Optional[datetime]
+    last_success_at: Optional[datetime]
+    last_scan_status: str
+    last_error: str
+
+
+class JobDiscoveryRunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    source_id: Optional[int]
+    status: str
+    jobs_found: int
+    new_jobs: int
+    updated_jobs: int
+    duplicate_jobs: int
+    error_message: str
+    started_at: datetime
+    finished_at: Optional[datetime]
+
+
+class JobDiscoveryScanRequest(BaseModel):
+    source_id: Optional[int] = None
+    force: bool = False
