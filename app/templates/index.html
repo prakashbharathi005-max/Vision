@@ -44,6 +44,15 @@
       </div>
 
       <div class="mt-4 small text-secondary">
+        <div class="mb-2 p-2 rounded border border-secondary-subtle">
+          <label for="operatorTokenInput" class="form-label mb-1 small text-info">Operator Token (session only)</label>
+          <div class="input-group input-group-sm mb-1">
+            <input type="password" id="operatorTokenInput" class="form-control form-control-sm" placeholder="VISION_API_TOKEN" autocomplete="off" />
+            <button class="btn btn-outline-info" type="button" onclick="saveOperatorToken()">Set</button>
+            <button class="btn btn-outline-secondary" type="button" onclick="clearOperatorToken()">Clear</button>
+          </div>
+          <div id="operatorTokenStatus" class="text-secondary" style="font-size: 0.75rem;">Not set (local mode)</div>
+        </div>
         Localhost-only mode (<code>127.0.0.1:8000</code>)
       </div>
     </aside>

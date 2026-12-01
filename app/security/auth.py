@@ -57,7 +57,7 @@ def require_authorized_operator(request: Request) -> str:
                 detail="Forbidden: cross-origin referer blocked.",
             )
 
-    if settings.app_env != "development" and not (settings.vision_api_token and settings.vision_api_token.strip()):
+    if not (settings.vision_api_token and settings.vision_api_token.strip()):
         client_host = (request.client.host if request.client else "").lower()
         if client_host not in _LOOPBACK_HOSTS:
             raise HTTPException(

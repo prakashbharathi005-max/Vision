@@ -12,14 +12,68 @@ const state = {
   candidateProfile: null,
 };
 
+const OPERATOR_TOKEN_KEY = "vision_api_token";
+
+function getOperatorToken() {
+  return window.sessionStorage.getItem(OPERATOR_TOKEN_KEY) || "";
+}
+
+function updateOperatorTokenUI() {
+  const statusEl = document.getElementById("operatorTokenStatus");
+  const inputEl = document.getElementById("operatorTokenInput");
+  const hasToken = Boolean(getOperatorToken());
+  if (statusEl) {
+    statusEl.textContent = hasToken ? "Session token active" : "Not set (local mode)";
+    statusEl.className = hasToken ? "text-success" : "text-secondary";
+  }
+  if (inputEl && !hasToken) {
+    inputEl.value = "";
+  }
+}
+
+function saveOperatorToken() {
+  const inputEl = document.getElementById("operatorTokenInput");
+  const token = (inputEl?.value || "").trim();
+  if (!token) {
+    showToast("Enter an operator token before saving.", "warning");
+    return;
+  }
+  window.sessionStorage.setItem(OPERATOR_TOKEN_KEY, token);
+  if (inputEl) inputEl.value = "";
+  updateOperatorTokenUI();
+  showToast("Operator token saved for this browser session.", "success");
+  loadAll();
+}
+
+function clearOperatorToken() {
+  window.sessionStorage.removeItem(OPERATOR_TOKEN_KEY);
+  updateOperatorTokenUI();
+  showToast("Operator token cleared from session.", "info");
+}
+
+function buildAuthHeaders(extraHeaders = {}) {
+  const token = getOperatorToken();
+  const headers = { ...extraHeaders };
+  if (token) {
+    headers["X-Vision-Token"] = token;
+  }
+  return headers;
+}
+
 async function apiFetch(url, options = {}) {
   const res = await fetch(url, {
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options,
+    headers: buildAuthHeaders({ "Content-Type": "application/json", ...(options.headers || {}) }),
   });
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(
+        data.detail ||
+          `Authentication required (${res.status}): enter a valid Operator Token in the sidebar.`
+      );
+    }
     throw new Error(data.detail || `Request failed (${res.status})`);
   }
   return data;
@@ -1030,7 +1084,11 @@ document.addEventListener("DOMContentLoaded", () => {
     formData.append("label", document.getElementById("resLabel").value.trim());
     formData.append("is_primary", document.getElementById("resPrimary").checked ? "true" : "false");
     try {
-      const res = await fetch("/api/v1/resumes", { method: "POST", body: formData });
+      const res = await fetch("/api/v1/resumes", {
+        method: "POST",
+        headers: buildAuthHeaders(),
+        body: formData,
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || "Upload failed");
       e.target.reset();
@@ -1229,5 +1287,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  updateOperatorTokenUI();
   loadAll();
 });

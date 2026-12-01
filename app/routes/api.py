@@ -125,11 +125,16 @@ from app.services.reminder_service import (
     snooze_reminder,
 )
 
-router = APIRouter(prefix="/api/v1", tags=["vision-api"])
+public_router = APIRouter(prefix="/api/v1", tags=["vision-api"])
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["vision-api"],
+    dependencies=[Depends(require_authorized_operator)],
+)
 orchestrator = VisionOrchestrator()
 
 
-@router.get("/health")
+@public_router.get("/health")
 def health_check() -> dict:
     settings = get_settings()
     return {

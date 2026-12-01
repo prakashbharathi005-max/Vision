@@ -13,7 +13,7 @@ from app import __version__
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
 from app.integrations.telegram.bot import build_telegram_application
-from app.routes.api import router as api_router
+from app.routes.api import public_router as api_public_router, router as api_router
 from app.services.profile_service import get_or_create_profile
 
 logger = logging.getLogger("vision.main")
@@ -54,6 +54,7 @@ app = FastAPI(
 )
 
 app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")
+app.include_router(api_public_router)
 app.include_router(api_router)
 
 
