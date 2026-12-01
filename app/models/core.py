@@ -640,3 +640,94 @@ class JobDiscoveryRun(Base):
     error_message: Mapped[str] = mapped_column(Text, default="")
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ApplicationStatus(str, Enum):
+    DRAFT = "DRAFT"
+    PENDING_APPROVAL = "PENDING_APPROVAL"
+    APPROVED = "APPROVED"
+    SUBMITTING = "SUBMITTING"
+    SUBMITTED = "SUBMITTED"
+    NEEDS_USER_ACTION = "NEEDS_USER_ACTION"
+    FAILED = "FAILED"
+    REJECTED = "REJECTED"
+    WITHDRAWN = "WITHDRAWN"
+    INTERVIEW = "INTERVIEW"
+    OFFER = "OFFER"
+    REJECTED_BY_EMPLOYER = "REJECTED_BY_EMPLOYER"
+
+
+class Application(Base):
+    __tablename__ = "applications"
+    __table_args__ = (
+        Index("ix_applications_opportunity_status", "opportunity_id", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    opportunity_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("opportunities.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    resume_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("resumes.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    approval_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("approvals.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    company: Mapped[str] = mapped_column(String(160), nullable=False)
+    role_title: Mapped[str] = mapped_column(String(200), nullable=False)
+    application_url: Mapped[str] = mapped_column(String(500), default="")
+    status: Mapped[str] = mapped_column(String(32), default=ApplicationStatus.DRAFT.value)
+    tailored_resume_version: Mapped[int] = mapped_column(Integer, default=1)
+    tailored_resume_text: Mapped[str] = mapped_column(Text, default="")
+    tailored_resume_path: Mapped[str] = mapped_column(String(500), default="")
+    cover_letter_version: Mapped[int] = mapped_column(Integer, default=1)
+    cover_letter_text: Mapped[str] = mapped_column(Text, default="")
+    form_payload_json: Mapped[str] = mapped_column(Text, default="{}")
+    missing_fields_json: Mapped[str] = mapped_column(Text, default="[]")
+    match_summary_json: Mapped[str] = mapped_column(Text, default="{}")
+    snapshot_hash: Mapped[str] = mapped_column(String(64), default="")
+    portal_reference_id: Mapped[str] = mapped_column(String(120), default="")
+    action_required_reason: Mapped[str] = mapped_column(Text, default="")
+    failure_reason: Mapped[str] = mapped_column(Text, default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    follow_up_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+        onupdate=utcnow,
+    )
+
+    events: Mapped[list["ApplicationEvent"]] = relationship(
+        "ApplicationEvent",
+        back_populates="application",
+        cascade="all, delete-orphan",
+    )
+
+
+class ApplicationEvent(Base):
+    __tablename__ = "application_events"
+    __table_args__ = (
+        Index("ix_application_events_app_created", "application_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    application_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("applications.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    actor: Mapped[str] = mapped_column(String(64), default="dashboard")
+    details: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    application: Mapped[Application] = relationship("Application", back_populates="events")

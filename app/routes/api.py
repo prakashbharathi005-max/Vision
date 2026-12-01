@@ -11,8 +11,16 @@ from app import __version__
 from app.agents.orchestrator import VisionOrchestrator
 from app.config import get_settings
 from app.database import get_db
-from app.models.core import Approval, AuditLog, EligibilityCheck, JobDiscoveryRun, JobSource, Notification, NotificationStatus, OfficialNotice, OfficialSource, Opportunity, Reminder, SourceCheckLog, Task
+from app.models.core import Application, ApplicationEvent, Approval, AuditLog, EligibilityCheck, JobDiscoveryRun, JobSource, Notification, NotificationStatus, OfficialNotice, OfficialSource, Opportunity, Reminder, SourceCheckLog, Task
 from app.schemas.core import (
+    ApplicationDecisionRequest,
+    ApplicationDraftRequest,
+    ApplicationEventOut,
+    ApplicationFollowUpRequest,
+    ApplicationFollowUpResponse,
+    ApplicationOut,
+    ApplicationPrepareRequest,
+    ApplicationUpdateRequest,
     ApprovalCreate,
     ApprovalDecision,
     ApprovalOut,
@@ -58,6 +66,16 @@ from app.schemas.core import (
     UserProfileUpdate,
 )
 from app.security.audit import record_audit
+from app.security.auth import require_authorized_operator
+from app.services.application_service import (
+    approve_application,
+    create_application_draft,
+    execute_application_submission,
+    prepare_for_approval,
+    reject_application,
+    schedule_follow_up,
+    update_application_draft,
+)
 from app.services.approval_service import (
     approve_request,
     create_approval,
@@ -397,7 +415,7 @@ def post_retry_notification(notification_id: int, db: Session = Depends(get_db))
     return retry_failed_notification(db, notification_id)
 
 
-@router.get("/approvals", response_model=List[ApprovalOut])
+@router.get("/approvals", response_model=List[ApprovalOut], dependencies=[Depends(require_authorized_operator)])
 def list_approvals(status_filter: str | None = None, db: Session = Depends(get_db)):
     query = db.query(Approval)
     if status_filter:
@@ -405,12 +423,12 @@ def list_approvals(status_filter: str | None = None, db: Session = Depends(get_d
     return query.order_by(Approval.created_at.desc()).all()
 
 
-@router.post("/approvals", response_model=ApprovalOut, status_code=status.HTTP_201_CREATED)
+@router.post("/approvals", response_model=ApprovalOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_authorized_operator)])
 def post_approval(payload: ApprovalCreate, db: Session = Depends(get_db)):
     return create_approval(db, payload, actor="dashboard")
 
 
-@router.post("/approvals/{approval_id}/approve", response_model=ApprovalOut)
+@router.post("/approvals/{approval_id}/approve", response_model=ApprovalOut, dependencies=[Depends(require_authorized_operator)])
 def post_approve(
     approval_id: int,
     payload: ApprovalDecision | None = None,
@@ -420,7 +438,7 @@ def post_approve(
     return approve_request(db, approval_id, decision_note=note, actor="owner")
 
 
-@router.post("/approvals/{approval_id}/reject", response_model=ApprovalOut)
+@router.post("/approvals/{approval_id}/reject", response_model=ApprovalOut, dependencies=[Depends(require_authorized_operator)])
 def post_reject(
     approval_id: int,
     payload: ApprovalDecision | None = None,
@@ -430,7 +448,7 @@ def post_reject(
     return reject_request(db, approval_id, decision_note=note, actor="owner")
 
 
-@router.post("/approvals/{approval_id}/execute", response_model=ApprovalOut)
+@router.post("/approvals/{approval_id}/execute", response_model=ApprovalOut, dependencies=[Depends(require_authorized_operator)])
 def post_execute(approval_id: int, db: Session = Depends(get_db)):
     return execute_approved_request(db, approval_id, actor="owner")
 
@@ -614,12 +632,12 @@ def _candidate_to_out(p) -> CandidateProfileOut:
     )
 
 
-@router.get("/resumes", response_model=List[ResumeOut])
+@router.get("/resumes", response_model=List[ResumeOut], dependencies=[Depends(require_authorized_operator)])
 def get_resumes(db: Session = Depends(get_db)):
     return [_resume_to_out(r) for r in list_resumes(db)]
 
 
-@router.post("/resumes", response_model=ResumeOut, status_code=status.HTTP_201_CREATED)
+@router.post("/resumes", response_model=ResumeOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_authorized_operator)])
 async def post_resume(
     file: UploadFile = File(...),
     label: str = Form("Primary Resume"),
@@ -639,12 +657,12 @@ async def post_resume(
     return _resume_to_out(r)
 
 
-@router.get("/resumes/{resume_id}", response_model=ResumeOut)
+@router.get("/resumes/{resume_id}", response_model=ResumeOut, dependencies=[Depends(require_authorized_operator)])
 def get_resume_detail(resume_id: int, db: Session = Depends(get_db)):
     return _resume_to_out(get_resume_or_404(db, resume_id))
 
 
-@router.put("/resumes/{resume_id}", response_model=ResumeOut)
+@router.put("/resumes/{resume_id}", response_model=ResumeOut, dependencies=[Depends(require_authorized_operator)])
 def put_resume(resume_id: int, payload: ResumeUpdateRequest, db: Session = Depends(get_db)):
     r = update_resume_extracted_data(
         db,
@@ -656,17 +674,17 @@ def put_resume(resume_id: int, payload: ResumeUpdateRequest, db: Session = Depen
     return _resume_to_out(r)
 
 
-@router.delete("/resumes/{resume_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/resumes/{resume_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_authorized_operator)])
 def remove_resume(resume_id: int, db: Session = Depends(get_db)):
     delete_resume(db, resume_id, actor="dashboard")
 
 
-@router.post("/resumes/{resume_id}/reprocess", response_model=ResumeOut)
+@router.post("/resumes/{resume_id}/reprocess", response_model=ResumeOut, dependencies=[Depends(require_authorized_operator)])
 def post_reprocess_resume(resume_id: int, db: Session = Depends(get_db)):
     return _resume_to_out(reprocess_resume(db, resume_id, actor="dashboard"))
 
 
-@router.post("/resumes/{resume_id}/set-primary", response_model=ResumeOut)
+@router.post("/resumes/{resume_id}/set-primary", response_model=ResumeOut, dependencies=[Depends(require_authorized_operator)])
 def post_set_primary_resume(resume_id: int, db: Session = Depends(get_db)):
     return _resume_to_out(set_primary_resume(db, resume_id, actor="dashboard"))
 
@@ -847,5 +865,160 @@ def get_job_discovery_status(limit: int = 20, db: Session = Depends(get_db)):
         db.query(JobDiscoveryRun)
         .order_by(JobDiscoveryRun.started_at.desc(), JobDiscoveryRun.id.desc())
         .limit(safe_limit)
+        .all()
+    )
+
+
+# --- Stage 4.4: Tailoring, Application Assistant & Approval-Gated Execution ---
+
+def _app_to_out(a: Application) -> ApplicationOut:
+    return ApplicationOut(
+        id=a.id,
+        opportunity_id=a.opportunity_id,
+        resume_id=a.resume_id,
+        approval_id=a.approval_id,
+        company=a.company,
+        role_title=a.role_title,
+        application_url=a.application_url,
+        status=a.status,
+        tailored_resume_version=a.tailored_resume_version,
+        tailored_resume_text=a.tailored_resume_text,
+        cover_letter_version=a.cover_letter_version,
+        cover_letter_text=a.cover_letter_text,
+        form_payload=json.loads(a.form_payload_json or "{}"),
+        missing_fields=json.loads(a.missing_fields_json or "[]"),
+        match_summary=json.loads(a.match_summary_json or "{}"),
+        snapshot_hash=a.snapshot_hash,
+        portal_reference_id=a.portal_reference_id,
+        action_required_reason=a.action_required_reason,
+        failure_reason=a.failure_reason,
+        notes=a.notes,
+        approved_at=a.approved_at,
+        submitted_at=a.submitted_at,
+        follow_up_at=a.follow_up_at,
+        created_at=a.created_at,
+        updated_at=a.updated_at,
+    )
+
+
+@router.post("/applications/draft", response_model=ApplicationOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_authorized_operator)])
+def post_application_draft(payload: ApplicationDraftRequest, db: Session = Depends(get_db)):
+    return _app_to_out(
+        create_application_draft(
+            db,
+            opportunity_id=payload.opportunity_id,
+            resume_id=payload.resume_id,
+            actor="dashboard",
+        )
+    )
+
+
+@router.get("/applications", response_model=List[ApplicationOut], dependencies=[Depends(require_authorized_operator)])
+def get_applications(status_filter: str | None = None, db: Session = Depends(get_db)):
+    q = db.query(Application)
+    if status_filter:
+        q = q.filter(Application.status == status_filter)
+    return [_app_to_out(a) for a in q.order_by(Application.updated_at.desc(), Application.id.desc()).all()]
+
+
+@router.get("/applications/{application_id}", response_model=ApplicationOut, dependencies=[Depends(require_authorized_operator)])
+def get_application_detail(application_id: int, db: Session = Depends(get_db)):
+    row = db.get(Application, application_id)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
+    return _app_to_out(row)
+
+
+@router.put("/applications/{application_id}", response_model=ApplicationOut, dependencies=[Depends(require_authorized_operator)])
+def put_application_draft(
+    application_id: int,
+    payload: ApplicationUpdateRequest,
+    db: Session = Depends(get_db),
+):
+    return _app_to_out(
+        update_application_draft(
+            db,
+            application_id,
+            tailored_resume_text=payload.tailored_resume_text,
+            cover_letter_text=payload.cover_letter_text,
+            form_payload=payload.form_payload,
+            notes=payload.notes,
+            actor="dashboard",
+        )
+    )
+
+
+@router.post("/applications/{application_id}/prepare", response_model=ApplicationOut, dependencies=[Depends(require_authorized_operator)])
+def post_prepare_application(
+    application_id: int,
+    payload: ApplicationPrepareRequest | None = None,
+    db: Session = Depends(get_db),
+):
+    req = payload or ApplicationPrepareRequest()
+    return _app_to_out(prepare_for_approval(db, application_id, expires_in_hours=req.expires_in_hours, actor="dashboard"))
+
+
+@router.post("/applications/{application_id}/approve", response_model=ApplicationOut, dependencies=[Depends(require_authorized_operator)])
+def post_approve_application(
+    application_id: int,
+    payload: ApplicationDecisionRequest | None = None,
+    db: Session = Depends(get_db),
+):
+    req = payload or ApplicationDecisionRequest()
+    return _app_to_out(
+        approve_application(
+            db,
+            application_id,
+            decision_note=req.decision_note,
+            expected_snapshot_hash=req.expected_snapshot_hash,
+            actor="owner",
+        )
+    )
+
+
+@router.post("/applications/{application_id}/reject", response_model=ApplicationOut, dependencies=[Depends(require_authorized_operator)])
+def post_reject_application(
+    application_id: int,
+    payload: ApplicationDecisionRequest | None = None,
+    db: Session = Depends(get_db),
+):
+    req = payload or ApplicationDecisionRequest()
+    return _app_to_out(reject_application(db, application_id, decision_note=req.decision_note, actor="owner"))
+
+
+@router.post("/applications/{application_id}/execute", response_model=ApplicationOut, dependencies=[Depends(require_authorized_operator)])
+def post_execute_application(application_id: int, db: Session = Depends(get_db)):
+    return _app_to_out(execute_application_submission(db, application_id, actor="owner"))
+
+
+@router.post("/applications/{application_id}/follow-up", response_model=ApplicationFollowUpResponse, dependencies=[Depends(require_authorized_operator)])
+def post_follow_up(
+    application_id: int,
+    payload: ApplicationFollowUpRequest,
+    db: Session = Depends(get_db),
+):
+    app_row, rem_id, created = schedule_follow_up(
+        db,
+        application_id,
+        remind_at=payload.remind_at,
+        days_after=payload.days_after,
+        note=payload.note,
+        actor="dashboard",
+    )
+    return ApplicationFollowUpResponse(
+        application=_app_to_out(app_row),
+        reminder_id=rem_id,
+        created=created,
+    )
+
+
+@router.get("/applications/{application_id}/history", response_model=List[ApplicationEventOut], dependencies=[Depends(require_authorized_operator)])
+def get_application_history(application_id: int, db: Session = Depends(get_db)):
+    if db.get(Application, application_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
+    return (
+        db.query(ApplicationEvent)
+        .filter(ApplicationEvent.application_id == application_id)
+        .order_by(ApplicationEvent.created_at.asc(), ApplicationEvent.id.asc())
         .all()
     )

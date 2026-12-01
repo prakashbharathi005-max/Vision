@@ -35,6 +35,7 @@ class Settings(BaseSettings):
 
     telegram_bot_token: Optional[str] = Field(default=None)
     telegram_allowed_user_id: Optional[str] = Field(default=None)
+    vision_api_token: Optional[str] = Field(default=None)
 
     # Scheduler defaults (Asia/Kolkata)
     morning_briefing_hour: int = 6

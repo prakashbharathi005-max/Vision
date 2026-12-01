@@ -2,6 +2,9 @@
 
 from app.models.core import (
     AgentMemory,
+    Application,
+    ApplicationEvent,
+    ApplicationStatus,
     Approval,
     ApprovalStatus,
     AuditLog,
@@ -58,4 +61,7 @@ __all__ = [
     "EligibilityStatus",
     "JobSource",
     "JobDiscoveryRun",
+    "Application",
+    "ApplicationEvent",
+    "ApplicationStatus",
 ]

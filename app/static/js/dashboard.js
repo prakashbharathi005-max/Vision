@@ -587,6 +587,133 @@ async function loadJobIntelligence() {
     populateCandidateProfile(cand);
     await loadJobs();
     await loadJobDiscovery();
+    await loadApplications();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function loadApplications() {
+  const box = document.getElementById("applicationsList");
+  if (!box) return;
+  try {
+    const apps = await apiFetch("/api/v1/applications");
+    const colorMap = {
+      DRAFT: "secondary",
+      PENDING_APPROVAL: "warning",
+      APPROVED: "info text-dark",
+      SUBMITTING: "primary",
+      SUBMITTED: "success",
+      NEEDS_USER_ACTION: "warning",
+      FAILED: "danger",
+      REJECTED: "danger",
+    };
+    box.innerHTML =
+      apps
+        .map((a) => {
+          const missing = (a.missing_fields || []).length
+            ? `<div class="text-warning">Missing fields: ${escapeHtml(a.missing_fields.join(", "))}</div>`
+            : "";
+          const actionBox = a.action_required_reason
+            ? `<div class="text-warning">Action Required: ${escapeHtml(a.action_required_reason)}</div>`
+            : "";
+          return `
+          <div class="border border-secondary-subtle rounded p-2">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+              <div>
+                <span class="badge text-bg-${colorMap[a.status] || "secondary"} me-1">${escapeHtml(a.status)}</span>
+                <strong>${escapeHtml(a.role_title)}</strong> at <strong>${escapeHtml(a.company)}</strong>
+                <div class="text-secondary">Resume v${a.tailored_resume_version} &bull; Cover Letter v${a.cover_letter_version} &bull; Snapshot: <code>${escapeHtml(a.snapshot_hash.slice(0, 10))}</code></div>
+                ${a.application_url ? `<div><a href="${escapeHtml(a.application_url)}" target="_blank" rel="noopener noreferrer" class="link-info">Official Application URL</a></div>` : ""}
+                ${missing}${actionBox}
+              </div>
+              <div class="d-flex flex-wrap gap-1">
+                ${a.status === "DRAFT" ? `<button class="btn btn-sm btn-outline-warning" onclick="prepareAppApproval(${a.id})">Request Approval</button>` : ""}
+                ${a.status === "PENDING_APPROVAL" ? `<button class="btn btn-sm btn-success" onclick="decideApp(${a.id}, 'approve', '${escapeHtml(a.snapshot_hash)}')">Approve</button>` : ""}
+                ${a.status === "PENDING_APPROVAL" ? `<button class="btn btn-sm btn-outline-danger" onclick="decideApp(${a.id}, 'reject', '')">Reject</button>` : ""}
+                ${a.status === "APPROVED" ? `<button class="btn btn-sm btn-primary" onclick="executeApp(${a.id})">Execute</button>` : ""}
+                <button class="btn btn-sm btn-outline-secondary" onclick="editCoverLetterPrompt(${a.id})">Edit Cover Letter</button>
+                <button class="btn btn-sm btn-outline-info" onclick="scheduleAppFollowUp(${a.id}, 7)">Follow-up +7d</button>
+              </div>
+            </div>
+          </div>`;
+        })
+        .join("") || `<div class="text-secondary py-2">No application drafts yet. Click "Prepare Draft" on a job above.</div>`;
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function createAppDraft(oppId) {
+  try {
+    await apiFetch("/api/v1/applications/draft", {
+      method: "POST",
+      body: JSON.stringify({ opportunity_id: oppId }),
+    });
+    showToast("Application draft prepared (Approval Gate still required before submission).", "success");
+    await loadApplications();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function prepareAppApproval(id) {
+  try {
+    await apiFetch(`/api/v1/applications/${id}/prepare`, { method: "POST", body: JSON.stringify({ expires_in_hours: 24 }) });
+    showToast("Submitted to Approval Gate (PENDING_APPROVAL).", "warning");
+    await loadApplications();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function decideApp(id, action, snapHash) {
+  try {
+    await apiFetch(`/api/v1/applications/${id}/${action}`, {
+      method: "POST",
+      body: JSON.stringify({ decision_note: `Decided via dashboard (${action})`, expected_snapshot_hash: snapHash || null }),
+    });
+    showToast(`Application #${id} ${action}d.`, "success");
+    await loadApplications();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function executeApp(id) {
+  try {
+    const res = await apiFetch(`/api/v1/applications/${id}/execute`, { method: "POST" });
+    showToast(`Application #${id} status: ${res.status}`, res.status === "SUBMITTED" ? "success" : "warning");
+    await loadApplications();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function editCoverLetterPrompt(id) {
+  try {
+    const app = await apiFetch(`/api/v1/applications/${id}`);
+    const nextText = window.prompt("Edit Cover Letter (editing after approval invalidates approval):", app.cover_letter_text);
+    if (nextText === null || !nextText.trim()) return;
+    await apiFetch(`/api/v1/applications/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ cover_letter_text: nextText }),
+    });
+    showToast("Cover letter updated.", "info");
+    await loadApplications();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function scheduleAppFollowUp(id, daysAfter) {
+  try {
+    await apiFetch(`/api/v1/applications/${id}/follow-up`, {
+      method: "POST",
+      body: JSON.stringify({ days_after: daysAfter, note: "Check application status" }),
+    });
+    showToast(`Follow-up reminder scheduled for +${daysAfter} days.`, "success");
+    await loadAll();
   } catch (err) {
     showToast(err.message, "danger");
   }
@@ -666,6 +793,9 @@ async function loadJobs() {
                 <span class="badge text-bg-${ev.is_recommended ? "info text-dark" : "dark border border-secondary"} me-1">${escapeHtml(ev.suitability_verdict)}</span>
                 <strong>${escapeHtml(o.role_title)}</strong> at <strong>${escapeHtml(o.company)}</strong>
                 <div class="text-secondary">${escapeHtml(o.location || "Location unspecified")} &bull; ${escapeHtml(o.domain || "General")} &bull; Score: <strong>${ev.score_total}/100</strong></div>
+              </div>
+              <div>
+                <button class="btn btn-sm btn-outline-info" onclick="createAppDraft(${o.id})">Prepare Draft</button>
               </div>
             </div>
             <div class="mt-2">${covBadge}${parts}</div>

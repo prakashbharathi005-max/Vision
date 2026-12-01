@@ -594,3 +594,75 @@ class JobDiscoveryRunOut(BaseModel):
 class JobDiscoveryScanRequest(BaseModel):
     source_id: Optional[int] = None
     force: bool = False
+
+
+class ApplicationDraftRequest(BaseModel):
+    opportunity_id: int
+    resume_id: Optional[int] = None
+
+
+class ApplicationUpdateRequest(BaseModel):
+    tailored_resume_text: Optional[str] = None
+    cover_letter_text: Optional[str] = None
+    form_payload: Optional[dict[str, Any]] = None
+    notes: Optional[str] = None
+
+
+class ApplicationPrepareRequest(BaseModel):
+    expires_in_hours: int = Field(default=24, ge=1, le=168)
+
+
+class ApplicationDecisionRequest(BaseModel):
+    decision_note: str = Field(default="", max_length=500)
+    expected_snapshot_hash: Optional[str] = None
+
+
+class ApplicationFollowUpRequest(BaseModel):
+    remind_at: Optional[datetime] = None
+    days_after: Optional[int] = Field(default=None, ge=1, le=90)
+    note: str = Field(default="", max_length=500)
+
+
+class ApplicationEventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    application_id: int
+    event_type: str
+    actor: str
+    details: str
+    created_at: datetime
+
+
+class ApplicationOut(BaseModel):
+    id: int
+    opportunity_id: int
+    resume_id: Optional[int]
+    approval_id: Optional[int]
+    company: str
+    role_title: str
+    application_url: str
+    status: str
+    tailored_resume_version: int
+    tailored_resume_text: str
+    cover_letter_version: int
+    cover_letter_text: str
+    form_payload: dict[str, Any]
+    missing_fields: list[str]
+    match_summary: dict[str, Any]
+    snapshot_hash: str
+    portal_reference_id: str
+    action_required_reason: str
+    failure_reason: str
+    notes: str
+    approved_at: Optional[datetime]
+    submitted_at: Optional[datetime]
+    follow_up_at: Optional[datetime]
+    created_at: datetime
+    updated_at: datetime
+
+
+class ApplicationFollowUpResponse(BaseModel):
+    application: ApplicationOut
+    reminder_id: int
+    created: bool
