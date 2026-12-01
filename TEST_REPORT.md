@@ -2,7 +2,7 @@
 
 - **Date**: 2026-12-01
 - **Command**: `.\.venv\Scripts\pytest.exe -v`
-- **Result**: **19 passed, 0 failed** (7.80s)
+- **Result**: **24 passed, 0 failed** (7.10s)
 
 ## Phase 1 & 1.1 Tests (`tests/test_core_v0_1.py`)
 - 8/8 PASSED
@@ -11,8 +11,11 @@
 - 6/6 PASSED
 
 ## Phase 3 – Stage 3.1 Tests (`tests/test_stage3_1_notifications.py`)
-- `test_stage3_1_migration_reversible_and_preserves_data` — PASSED
-- `test_notification_creation_priorities_and_idempotency` — PASSED
-- `test_quiet_hours_midnight_crossing_and_deferred_delivery` — PASSED
-- `test_retry_exponential_backoff_max_retries_and_recovery` — PASSED
-- `test_uncertain_network_outcome_prevents_duplicate_send` — PASSED
+- 5/5 PASSED
+
+## Phase 3 – Stage 3.2 Tests (`tests/test_stage3_2_reminders.py`)
+- `test_stage3_2_migration_reversible_and_preserves_data` — PASSED
+- `test_recurrence_next_occurrence_calculations` — PASSED
+- `test_natural_language_parsing_en_ta_tanglish` — PASSED
+- `test_ambiguous_reminder_clarification_across_channels` — PASSED
+- `test_reminder_lifecycle_views_duplicate_prevention_and_notification_engine` — PASSED

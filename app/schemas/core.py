@@ -87,7 +87,35 @@ class ReminderCreate(BaseModel):
     message: str = ""
     remind_at: datetime
     recurrence: str = Field(default="none", max_length=32)
+    recurrence_rule: str = Field(default="", max_length=120)
+    priority: str = Field(default="medium", max_length=16)
+    channel: str = Field(default="dashboard", max_length=32)
     task_id: Optional[int] = None
+
+
+class ReminderUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    remind_at: Optional[datetime] = None
+    recurrence: Optional[str] = Field(default=None, max_length=32)
+    recurrence_rule: Optional[str] = Field(default=None, max_length=120)
+    priority: Optional[str] = Field(default=None, max_length=16)
+
+
+class ReminderSnoozeRequest(BaseModel):
+    minutes: Optional[int] = Field(default=None, ge=1, le=10080)
+    snooze_until: Optional[datetime] = None
+
+
+class ReminderRescheduleRequest(BaseModel):
+    remind_at: datetime
+    recurrence: Optional[str] = Field(default=None, max_length=32)
+    recurrence_rule: Optional[str] = Field(default=None, max_length=120)
+
+
+class ReminderParseRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    channel: str = Field(default="dashboard", max_length=32)
+    priority: str = Field(default="medium", max_length=16)
 
 
 class ReminderOut(BaseModel):
@@ -99,8 +127,23 @@ class ReminderOut(BaseModel):
     message: str
     remind_at: datetime
     recurrence: str
+    recurrence_rule: str = ""
+    priority: str = "medium"
+    channel: str = "dashboard"
+    source_agent: str = "secretary_agent"
+    status: str = "ACTIVE"
+    snoozed_until: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
     is_sent: bool
     created_at: datetime
+
+
+class ReminderParseResponse(BaseModel):
+    created: bool
+    requires_clarification: bool
+    clarification_id: Optional[int] = None
+    question: str = ""
+    reminder: Optional[ReminderOut] = None
 
 
 class ApprovalCreate(BaseModel):

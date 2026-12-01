@@ -133,10 +133,19 @@ class Task(Base):
     )
 
 
+class ReminderStatus(str, Enum):
+    ACTIVE = "ACTIVE"
+    SNOOZED = "SNOOZED"
+    COMPLETED = "COMPLETED"
+    DISMISSED = "DISMISSED"
+
+
 class Reminder(Base):
     __tablename__ = "reminders"
     __table_args__ = (
         Index("ix_reminders_remind_at", "remind_at", "is_sent"),
+        Index("ix_reminders_status_remind_at", "status", "remind_at"),
+        Index("ix_reminders_dedup_key", "dedup_key", unique=True),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -149,6 +158,14 @@ class Reminder(Base):
     message: Mapped[str] = mapped_column(Text, default="")
     remind_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     recurrence: Mapped[str] = mapped_column(String(32), default="none")
+    recurrence_rule: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    priority: Mapped[str] = mapped_column(String(16), default="medium", server_default="medium")
+    channel: Mapped[str] = mapped_column(String(32), default="dashboard", server_default="dashboard")
+    source_agent: Mapped[str] = mapped_column(String(64), default="secretary_agent", server_default="secretary_agent")
+    status: Mapped[str] = mapped_column(String(32), default=ReminderStatus.ACTIVE.value, server_default="ACTIVE")
+    snoozed_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    dedup_key: Mapped[str | None] = mapped_column(String(160), nullable=True)
     is_sent: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

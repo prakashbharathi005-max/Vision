@@ -93,17 +93,34 @@ function renderReminders() {
   const list = document.getElementById("remindersList");
   const items = state.reminders
     .map(
-      (r) => `
-      <div class="d-flex justify-content-between align-items-center border-bottom border-secondary-subtle py-2">
-        <div>
-          <div class="fw-semibold">${escapeHtml(r.title)}</div>
-          <small class="text-secondary">${new Date(r.remind_at).toLocaleString()} (${escapeHtml(r.recurrence)})</small>
-        </div>
-        <button class="btn btn-sm btn-outline-danger" onclick="deleteReminder(${r.id})">Delete</button>
-      </div>`
+      (r) => {
+        const effTime = r.snoozed_until || r.remind_at;
+        const badgeColor = r.status === "COMPLETED" ? "success" : r.status === "DISMISSED" ? "secondary" : r.status === "SNOOZED" ? "warning" : "info";
+        const isOpen = r.status === "ACTIVE" || r.status === "SNOOZED";
+        return `
+        <div class="border-bottom border-secondary-subtle py-2">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <div class="fw-semibold">
+                <span class="badge text-bg-${badgeColor} me-1">${escapeHtml(r.status)}</span>
+                ${escapeHtml(r.title)}
+              </div>
+              <small class="text-secondary">${new Date(effTime).toLocaleString()} &bull; ${escapeHtml(r.recurrence)} &bull; ${escapeHtml(r.priority)}</small>
+            </div>
+            <button class="btn btn-sm btn-outline-danger" onclick="deleteReminder(${r.id})">Delete</button>
+          </div>
+          ${isOpen ? `
+          <div class="d-flex flex-wrap gap-1 mt-2">
+            <button class="btn btn-sm btn-outline-warning" onclick="snoozeReminder(${r.id}, 15)">Snooze 15m</button>
+            <button class="btn btn-sm btn-outline-info" onclick="rescheduleReminderPrompt(${r.id})">Reschedule</button>
+            <button class="btn btn-sm btn-outline-success" onclick="completeReminder(${r.id})">Complete</button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="dismissReminder(${r.id})">Dismiss</button>
+          </div>` : ""}
+        </div>`;
+      }
     )
     .join("");
-  list.innerHTML = items || `<div class="text-secondary py-2">No reminders scheduled.</div>`;
+  list.innerHTML = items || `<div class="text-secondary py-2">No reminders in this view.</div>`;
 }
 
 function renderApprovals() {
@@ -236,10 +253,11 @@ function renderConversationsAndClarifications() {
 
 async function loadAll() {
   try {
+    const remView = document.getElementById("remViewFilter")?.value || "all";
     const [profile, tasks, reminders, approvals, settings, logs, memories, conversations, clarifications] = await Promise.all([
       apiFetch("/api/v1/profile"),
       apiFetch("/api/v1/tasks"),
-      apiFetch("/api/v1/reminders"),
+      apiFetch(`/api/v1/reminders?view=${encodeURIComponent(remView)}`),
       apiFetch("/api/v1/approvals"),
       apiFetch("/api/v1/settings"),
       apiFetch("/api/v1/audit-logs?limit=10"),
@@ -305,6 +323,55 @@ async function deleteTask(id) {
 async function deleteReminder(id) {
   try {
     await apiFetch(`/api/v1/reminders/${id}`, { method: "DELETE" });
+    await loadAll();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function snoozeReminder(id, minutes) {
+  try {
+    await apiFetch(`/api/v1/reminders/${id}/snooze`, {
+      method: "POST",
+      body: JSON.stringify({ minutes }),
+    });
+    showToast(`Reminder snoozed for ${minutes} minutes.`, "warning");
+    await loadAll();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function rescheduleReminderPrompt(id) {
+  const nextIso = window.prompt("Enter new date & time (YYYY-MM-DD HH:MM in IST):");
+  if (!nextIso || !nextIso.trim()) return;
+  try {
+    const formatted = nextIso.trim().replace(" ", "T");
+    await apiFetch(`/api/v1/reminders/${id}/reschedule`, {
+      method: "POST",
+      body: JSON.stringify({ remind_at: formatted }),
+    });
+    showToast("Reminder rescheduled.", "success");
+    await loadAll();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function completeReminder(id) {
+  try {
+    await apiFetch(`/api/v1/reminders/${id}/complete`, { method: "POST" });
+    showToast("Reminder completed.", "success");
+    await loadAll();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function dismissReminder(id) {
+  try {
+    await apiFetch(`/api/v1/reminders/${id}/dismiss`, { method: "POST" });
+    showToast("Reminder dismissed.", "info");
     await loadAll();
   } catch (err) {
     showToast(err.message, "danger");
@@ -461,6 +528,28 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  document.getElementById("remViewFilter")?.addEventListener("change", loadAll);
+
+  document.getElementById("reminderNlForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("remNlText");
+    try {
+      const res = await apiFetch("/api/v1/reminders/parse", {
+        method: "POST",
+        body: JSON.stringify({ text: input.value.trim(), channel: "dashboard" }),
+      });
+      if (res.requires_clarification) {
+        showToast(res.question, "warning");
+      } else {
+        input.value = "";
+        showToast(res.created ? "Reminder parsed and scheduled." : "Duplicate reminder prevented.", "success");
+      }
+      await loadAll();
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
+
   document.getElementById("reminderForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
@@ -471,6 +560,7 @@ document.addEventListener("DOMContentLoaded", () => {
           title: document.getElementById("remTitle").value.trim(),
           remind_at: new Date(localDt).toISOString(),
           recurrence: document.getElementById("remRecurrence").value,
+          priority: document.getElementById("remPriority")?.value || "medium",
         }),
       });
       e.target.reset();

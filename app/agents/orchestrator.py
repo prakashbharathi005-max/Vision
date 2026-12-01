@@ -3,6 +3,8 @@
 import re
 from sqlalchemy.orm import Session
 
+from zoneinfo import ZoneInfo
+
 from app.agents.language import detect_language
 from app.integrations.ai.provider import AIProvider
 from app.models.core import Approval, ApprovalStatus, Reminder, Task, TaskStatus
@@ -16,6 +18,7 @@ from app.services.memory_service import (
     resolve_clarification,
 )
 from app.services.profile_service import get_or_create_profile
+from app.services.reminder_service import create_reminder, parse_natural_reminder
 
 EXPLICIT_TIME_RE = re.compile(r"\b(\d{1,2}:\d{2}|\d{1,2}\s*(?:am|pm))\b", re.IGNORECASE)
 AMBIGUOUS_TIME_WORDS = ("tomorrow", "later", "tonight", "evening", "morning", "next week", "soon")
@@ -55,14 +58,13 @@ class VisionOrchestrator:
         return "general"
 
     @staticmethod
-    def _needs_time_clarification(message: str, intent: str) -> bool:
+    def _is_reminder_creation_request(message: str, intent: str) -> bool:
         if intent != "secretary":
             return False
         lower = message.lower()
-        asks_to_set = any(w in lower for w in ("remind", "reminder", "set ", "schedule"))
-        has_ambiguous_word = any(w in lower for w in AMBIGUOUS_TIME_WORDS)
-        has_explicit_time = bool(EXPLICIT_TIME_RE.search(lower))
-        return asks_to_set and has_ambiguous_word and not has_explicit_time
+        if any(q in lower for q in ("how many", "list ", "show ", "what are my", "count")):
+            return False
+        return any(w in lower for w in ("remind", "reminder"))
 
     def handle_message(self, db: Session, message: str, channel: str = "dashboard") -> ChatResponse:
         language = detect_language(message)
@@ -90,9 +92,26 @@ class VisionOrchestrator:
             )
             reply = (
                 f"Clarification recorded (from {channel}) for: \"{resolved.original_request}\".\n"
-                f"Confirmed detail: \"{message}\".\n"
-                "You can now save this reminder/task with exact timing in Personal Tasks & Reminders."
+                f"Confirmed detail: \"{message}\"."
             )
+            if resolved.intent == "secretary":
+                combined = f"{resolved.original_request} {message}"
+                parsed = parse_natural_reminder(combined)
+                if not parsed.needs_clarification and parsed.remind_at_utc is not None:
+                    rem, created = create_reminder(
+                        db,
+                        title=parsed.title,
+                        remind_at=parsed.remind_at_utc,
+                        recurrence=parsed.recurrence,
+                        channel=channel,
+                        actor=channel,
+                    )
+                    ist_str = rem.remind_at.astimezone(ZoneInfo("Asia/Kolkata")).strftime("%Y-%m-%d %H:%M IST")
+                    status_word = "Scheduled" if created else "Already scheduled (duplicate prevented)"
+                    reply = (
+                        f"Clarification resolved (from {channel}). {status_word} reminder: "
+                        f"\"{rem.title}\" at {ist_str} (recurrence: {rem.recurrence})."
+                    )
             add_conversation_message(
                 db,
                 channel=channel,
@@ -116,39 +135,69 @@ class VisionOrchestrator:
 
         intent = self.detect_intent(message)
 
-        # Never guess ambiguous dates or times
-        if self._needs_time_clarification(message, intent):
-            question = (
-                "The date or time in your request is ambiguous. "
-                "Please specify the exact date and time in IST (for example, '2026-12-02 18:30')."
-            )
-            clarification = create_clarification(
+        # Natural-language reminder creation with strict ambiguity check
+        if self._is_reminder_creation_request(message, intent):
+            parsed = parse_natural_reminder(message)
+            if parsed.needs_clarification or parsed.remind_at_utc is None:
+                clarification = create_clarification(
+                    db,
+                    original_request=message,
+                    intent=intent,
+                    missing_fields=parsed.missing_fields,
+                    question_asked=parsed.question,
+                    source_channel=channel,
+                )
+                add_conversation_message(
+                    db,
+                    channel=channel,
+                    role="assistant",
+                    content=parsed.question,
+                    intent=intent,
+                    language=language,
+                    mode="clarification_needed",
+                    model_used="orchestrator",
+                )
+                return ChatResponse(
+                    reply=parsed.question,
+                    mode="clarification_needed",
+                    model="orchestrator",
+                    intent=intent,
+                    provider="orchestrator",
+                    language=language,
+                    requires_clarification=True,
+                    clarification_id=clarification.id,
+                )
+
+            rem, created = create_reminder(
                 db,
-                original_request=message,
-                intent=intent,
-                missing_fields=["exact_date_or_time"],
-                question_asked=question,
-                source_channel=channel,
+                title=parsed.title,
+                remind_at=parsed.remind_at_utc,
+                recurrence=parsed.recurrence,
+                channel=channel,
+                actor=channel,
             )
+            ist_str = rem.remind_at.astimezone(ZoneInfo("Asia/Kolkata")).strftime("%Y-%m-%d %H:%M IST")
+            status_word = "Reminder scheduled" if created else "Duplicate reminder prevented (already active)"
+            reply = f"{status_word}: \"{rem.title}\" for {ist_str} (recurrence: {rem.recurrence})."
             add_conversation_message(
                 db,
                 channel=channel,
                 role="assistant",
-                content=question,
+                content=reply,
                 intent=intent,
                 language=language,
-                mode="clarification_needed",
+                mode="reminder_created",
                 model_used="orchestrator",
             )
             return ChatResponse(
-                reply=question,
-                mode="clarification_needed",
+                reply=reply,
+                mode="reminder_created",
                 model="orchestrator",
                 intent=intent,
                 provider="orchestrator",
                 language=language,
-                requires_clarification=True,
-                clarification_id=clarification.id,
+                requires_clarification=False,
+                clarification_id=None,
             )
 
         profile = get_or_create_profile(db)

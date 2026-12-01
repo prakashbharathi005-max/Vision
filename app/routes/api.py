@@ -25,6 +25,11 @@ from app.schemas.core import (
     MemoryUpdate,
     ReminderCreate,
     ReminderOut,
+    ReminderParseRequest,
+    ReminderParseResponse,
+    ReminderRescheduleRequest,
+    ReminderSnoozeRequest,
+    ReminderUpdate,
     SettingsStatusOut,
     TaskCreate,
     TaskOut,
@@ -42,6 +47,7 @@ from app.services.approval_service import (
 from app.services.memory_service import (
     clear_all_memories,
     clear_conversation_history,
+    create_clarification,
     delete_memory,
     export_user_data,
     list_clarifications,
@@ -51,6 +57,15 @@ from app.services.memory_service import (
     upsert_memory,
 )
 from app.services.profile_service import get_or_create_profile, update_profile
+from app.services.reminder_service import (
+    complete_reminder,
+    create_reminder as create_reminder_record,
+    dismiss_reminder,
+    list_reminders as list_reminders_filtered,
+    parse_natural_reminder,
+    reschedule_reminder,
+    snooze_reminder,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["vision-api"])
 orchestrator = VisionOrchestrator()
@@ -153,34 +168,119 @@ def delete_task(task_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/reminders", response_model=List[ReminderOut])
-def list_reminders(db: Session = Depends(get_db)):
-    return db.query(Reminder).order_by(Reminder.remind_at.asc()).all()
+def list_reminders(view: str = "all", db: Session = Depends(get_db)):
+    return list_reminders_filtered(db, view=view)
 
 
 @router.post("/reminders", response_model=ReminderOut, status_code=status.HTTP_201_CREATED)
 def create_reminder(payload: ReminderCreate, db: Session = Depends(get_db)):
-    if payload.task_id is not None and db.get(Task, payload.task_id) is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Linked task not found")
-    reminder = Reminder(
-        task_id=payload.task_id,
+    reminder, _ = create_reminder_record(
+        db,
         title=payload.title,
         message=payload.message,
         remind_at=payload.remind_at,
         recurrence=payload.recurrence,
+        recurrence_rule=payload.recurrence_rule,
+        priority=payload.priority,
+        channel=payload.channel,
+        task_id=payload.task_id,
+        actor=payload.channel,
     )
-    db.add(reminder)
-    db.flush()
-    record_audit(
-        db,
-        actor="dashboard",
-        action="reminder.created",
-        entity_type="reminder",
-        entity_id=reminder.id,
-        details=reminder.title,
-    )
-    db.commit()
-    db.refresh(reminder)
     return reminder
+
+
+@router.post("/reminders/parse", response_model=ReminderParseResponse)
+def parse_and_create_reminder(payload: ReminderParseRequest, db: Session = Depends(get_db)):
+    parsed = parse_natural_reminder(payload.text)
+    if parsed.needs_clarification or parsed.remind_at_utc is None:
+        clar = create_clarification(
+            db,
+            original_request=payload.text,
+            intent="secretary",
+            missing_fields=parsed.missing_fields,
+            question_asked=parsed.question,
+            source_channel=payload.channel,
+        )
+        return ReminderParseResponse(
+            created=False,
+            requires_clarification=True,
+            clarification_id=clar.id,
+            question=parsed.question,
+            reminder=None,
+        )
+    reminder, created = create_reminder_record(
+        db,
+        title=parsed.title,
+        remind_at=parsed.remind_at_utc,
+        recurrence=parsed.recurrence,
+        recurrence_rule=parsed.recurrence_rule,
+        priority=payload.priority,
+        channel=payload.channel,
+        actor=payload.channel,
+    )
+    return ReminderParseResponse(
+        created=created,
+        requires_clarification=False,
+        reminder=reminder,
+    )
+
+
+@router.patch("/reminders/{reminder_id}", response_model=ReminderOut)
+def patch_reminder(reminder_id: int, payload: ReminderUpdate, db: Session = Depends(get_db)):
+    existing = db.get(Reminder, reminder_id)
+    if existing is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reminder not found")
+    return reschedule_reminder(
+        db,
+        reminder_id,
+        new_remind_at=payload.remind_at or existing.remind_at,
+        recurrence=payload.recurrence,
+        recurrence_rule=payload.recurrence_rule,
+        title=payload.title,
+        priority=payload.priority,
+        actor="dashboard",
+    )
+
+
+@router.post("/reminders/{reminder_id}/snooze", response_model=ReminderOut)
+def post_snooze_reminder(
+    reminder_id: int,
+    payload: ReminderSnoozeRequest,
+    db: Session = Depends(get_db),
+):
+    return snooze_reminder(
+        db,
+        reminder_id,
+        minutes=payload.minutes,
+        snooze_until=payload.snooze_until,
+        actor="dashboard",
+    )
+
+
+@router.post("/reminders/{reminder_id}/reschedule", response_model=ReminderOut)
+def post_reschedule_reminder(
+    reminder_id: int,
+    payload: ReminderRescheduleRequest,
+    db: Session = Depends(get_db),
+):
+    return reschedule_reminder(
+        db,
+        reminder_id,
+        new_remind_at=payload.remind_at,
+        recurrence=payload.recurrence,
+        recurrence_rule=payload.recurrence_rule,
+        actor="dashboard",
+    )
+
+
+@router.post("/reminders/{reminder_id}/complete", response_model=ReminderOut)
+def post_complete_reminder(reminder_id: int, db: Session = Depends(get_db)):
+    return complete_reminder(db, reminder_id, actor="dashboard")
+
+
+@router.post("/reminders/{reminder_id}/dismiss", response_model=ReminderOut)
+def post_dismiss_reminder(reminder_id: int, db: Session = Depends(get_db)):
+    return dismiss_reminder(db, reminder_id, actor="dashboard")
 
 
 @router.delete("/reminders/{reminder_id}", status_code=status.HTTP_204_NO_CONTENT)
