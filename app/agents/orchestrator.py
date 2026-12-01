@@ -6,6 +6,12 @@ from sqlalchemy.orm import Session
 from zoneinfo import ZoneInfo
 
 from app.agents.language import detect_language
+from app.agents.memory_intent import (
+    answer_memory_recall,
+    is_memory_recall_query,
+    parse_preference_statement,
+    store_explicit_preference,
+)
 from app.integrations.ai.provider import AIProvider
 from app.models.core import Approval, ApprovalStatus, Reminder, Task, TaskStatus
 from app.schemas.core import ChatResponse
@@ -32,6 +38,10 @@ class VisionOrchestrator:
 
     @staticmethod
     def detect_intent(message: str) -> str:
+        if is_memory_recall_query(message):
+            return "memory_recall"
+        if parse_preference_statement(message) is not None:
+            return "memory_capture"
         text = message.lower()
         if any(
             k in text
@@ -112,6 +122,12 @@ class VisionOrchestrator:
                         f"Clarification resolved (from {channel}). {status_word} reminder: "
                         f"\"{rem.title}\" at {ist_str} (recurrence: {rem.recurrence})."
                     )
+            elif resolved.intent == "memory_capture":
+                prefix = resolved.original_request.rsplit(" is ", 1)[0]
+                pref = parse_preference_statement(f"{prefix} is {message.strip()}")
+                if pref is not None and not pref.is_sensitive and not pref.is_ambiguous:
+                    saved = store_explicit_preference(db, pref, channel=channel)
+                    reply = f"Clarification resolved (from {channel}). Saved your {pref.display_label}: {saved.memory_value}."
             add_conversation_message(
                 db,
                 channel=channel,
@@ -134,6 +150,91 @@ class VisionOrchestrator:
             )
 
         intent = self.detect_intent(message)
+
+        # Deterministic preference capture (before broad keyword routing)
+        if intent == "memory_capture":
+            pref = parse_preference_statement(message)
+            if pref is not None:
+                if pref.is_sensitive:
+                    reply = "For your security, I cannot store passwords, API keys, tokens, or financial credentials in memory."
+                    mode = "memory_blocked"
+                elif pref.is_ambiguous:
+                    clarification = create_clarification(
+                        db,
+                        original_request=message,
+                        intent="memory_capture",
+                        missing_fields=[pref.memory_key],
+                        question_asked=pref.clarification_question,
+                        source_channel=channel,
+                    )
+                    add_conversation_message(
+                        db,
+                        channel=channel,
+                        role="assistant",
+                        content=pref.clarification_question,
+                        intent="memory_capture",
+                        language=language,
+                        mode="clarification_needed",
+                        model_used="orchestrator",
+                    )
+                    return ChatResponse(
+                        reply=pref.clarification_question,
+                        mode="clarification_needed",
+                        model="orchestrator",
+                        intent="memory_capture",
+                        provider="orchestrator",
+                        language=language,
+                        requires_clarification=True,
+                        clarification_id=clarification.id,
+                    )
+                else:
+                    saved = store_explicit_preference(db, pref, channel=channel)
+                    reply = f"Saved your {pref.display_label}: {saved.memory_value}."
+                    mode = "memory_saved"
+                add_conversation_message(
+                    db,
+                    channel=channel,
+                    role="assistant",
+                    content=reply,
+                    intent="memory_capture",
+                    language=language,
+                    mode=mode,
+                    model_used="orchestrator",
+                )
+                return ChatResponse(
+                    reply=reply,
+                    mode=mode,
+                    model="orchestrator",
+                    intent="memory_capture",
+                    provider="orchestrator",
+                    language=language,
+                    requires_clarification=False,
+                    clarification_id=None,
+                )
+
+        # Deterministic memory recall (before broad keyword routing)
+        if intent == "memory_recall":
+            reply = answer_memory_recall(db, message)
+            add_conversation_message(
+                db,
+                channel=channel,
+                role="assistant",
+                content=reply,
+                intent="memory_recall",
+                language=language,
+                mode="memory_recall",
+                model_used="orchestrator",
+            )
+            return ChatResponse(
+                reply=reply,
+                mode="memory_recall",
+                model="orchestrator",
+                intent="memory_recall",
+                provider="orchestrator",
+                language=language,
+                requires_clarification=False,
+                clarification_id=None,
+            )
 
         # Natural-language reminder creation with strict ambiguity check
         if self._is_reminder_creation_request(message, intent):
@@ -259,6 +360,14 @@ class VisionOrchestrator:
             "upcoming_reminders": upcoming_reminders,
             "pending_approvals": pending_approvals,
             "memory_count": len(memories),
+            "memories": [
+                {"key": m.memory_key, "value": m.memory_value, "category": m.category}
+                for m in memories[:10]
+            ],
+            "recent_turns": [
+                {"channel": t.channel, "role": t.role, "content": t.content[:200]}
+                for t in recent_turns[-6:]
+            ],
         }
 
         result = self.ai.generate_reply(

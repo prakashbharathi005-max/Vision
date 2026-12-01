@@ -85,11 +85,17 @@ class LocalFallbackProvider(BaseAIProvider):
         if intent == "exam_mentor" or any(
             word in lower for word in ("study", "exam", "tnpsc", "gate", "schedule", "syllabus")
         ):
+            memories = ctx.get("memories") or []
+            study_pref = next(
+                (m["value"] for m in memories if m.get("key") == "preferred_study_time"),
+                None,
+            )
+            pref_note = f"\nSaved preferred study time: {study_pref}." if study_pref else ""
             return (
                 f"[Rule-Based Local Fallback — No Gemini API Key Configured]\n"
                 f"{lang_prefix}Your primary exam is {primary_exam} ({study_hours} hours/day allocation: "
                 "90m concepts, 60m PYQs/problems, 30m revision, 45m mock practice, 15m error analysis).\n"
-                f"Recorded qualification: {current_status}."
+                f"Recorded qualification: {current_status}.{pref_note}"
             )
 
         if intent == "job_intelligence" or any(
