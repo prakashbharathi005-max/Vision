@@ -364,3 +364,101 @@ class NotificationOut(BaseModel):
     is_read: bool
     created_at: datetime
     deliveries: list[NotificationDeliveryOut] = Field(default_factory=list)
+
+
+class ResumeOut(BaseModel):
+    id: int
+    label: str
+    original_filename: str
+    mime_type: str
+    file_size: int
+    extracted_text: str
+    extracted_data: dict[str, Any]
+    is_primary: bool
+    parsing_status: str
+    parsing_error: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class ResumeUpdateRequest(BaseModel):
+    label: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    extracted_data: Optional[dict[str, Any]] = None
+
+
+class CandidateProfileOut(BaseModel):
+    id: int
+    name: str
+    email: str
+    phone: str
+    qualification: str
+    degree: str
+    specialization: str
+    college: str
+    university: str
+    academic_status: str
+    expected_graduation_year: int
+    technical_skills: list[str]
+    programming_skills: list[str]
+    projects: list[str]
+    internships: list[str]
+    certifications: list[str]
+    experience_level: str
+    preferred_domains: list[str]
+    preferred_locations: list[str]
+    preferred_work_modes: list[str]
+    minimum_salary_inr: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class CandidateProfileUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, max_length=120)
+    email: Optional[str] = Field(default=None, max_length=200)
+    phone: Optional[str] = Field(default=None, max_length=40)
+    qualification: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    degree: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    specialization: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    college: Optional[str] = Field(default=None, max_length=255)
+    university: Optional[str] = Field(default=None, max_length=255)
+    academic_status: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    expected_graduation_year: Optional[int] = Field(default=None, ge=2020, le=2035)
+    technical_skills: Optional[list[str]] = None
+    programming_skills: Optional[list[str]] = None
+    projects: Optional[list[str]] = None
+    internships: Optional[list[str]] = None
+    certifications: Optional[list[str]] = None
+    experience_level: Optional[str] = Field(default=None, max_length=64)
+    preferred_domains: Optional[list[str]] = None
+    preferred_locations: Optional[list[str]] = None
+    preferred_work_modes: Optional[list[str]] = None
+    minimum_salary_inr: Optional[int] = Field(default=None, ge=0, le=10000000)
+
+
+class EligibilityEvaluateRequest(BaseModel):
+    resume_id: Optional[int] = None
+    required_qualification: str = ""
+    requires_completed_degree: Optional[bool] = None
+    final_year_accepted: Optional[bool] = None
+    required_graduation_year: Optional[int] = Field(default=None, ge=2020, le=2035)
+    allowed_specializations: list[str] = Field(default_factory=list)
+    fresher_accepted: Optional[bool] = None
+    min_experience_years: Optional[float] = Field(default=None, ge=0, le=50)
+    mandatory_skills: list[str] = Field(default_factory=list)
+    preferred_skills: list[str] = Field(default_factory=list)
+    other_mandatory_requirements: list[str] = Field(default_factory=list)
+
+
+class EligibilityCheckOut(BaseModel):
+    id: int
+    opportunity_id: Optional[int]
+    resume_id: Optional[int]
+    candidate_profile_id: int
+    status: str
+    qualification_verdict: str
+    matched_requirements: list[str]
+    failed_requirements: list[str]
+    missing_information: list[str]
+    explanation: str
+    evidence: dict[str, Any]
+    evaluated_at: datetime

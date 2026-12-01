@@ -428,3 +428,111 @@ class SourceCheckLog(Base):
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     source: Mapped[OfficialSource] = relationship("OfficialSource", back_populates="check_logs")
+
+
+class Resume(Base):
+    __tablename__ = "resumes"
+    __table_args__ = (
+        Index("ix_resumes_stored_filename", "stored_filename", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    label: Mapped[str] = mapped_column(String(120), nullable=False)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    stored_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    file_path: Mapped[str] = mapped_column(String(500), nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(100), default="application/pdf")
+    file_size: Mapped[int] = mapped_column(Integer, default=0)
+    extracted_text: Mapped[str] = mapped_column(Text, default="")
+    extracted_data_json: Mapped[str] = mapped_column(Text, default="{}")
+    is_primary: Mapped[bool] = mapped_column(Boolean, default=False)
+    parsing_status: Mapped[str] = mapped_column(String(32), default="PENDING")
+    parsing_error: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+        onupdate=utcnow,
+    )
+
+
+class CandidateProfile(Base):
+    __tablename__ = "candidate_profiles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(120), default="")
+    email: Mapped[str] = mapped_column(String(200), default="")
+    phone: Mapped[str] = mapped_column(String(40), default="")
+    qualification: Mapped[str] = mapped_column(String(120), default="B.E. ECE")
+    degree: Mapped[str] = mapped_column(String(120), default="B.E.")
+    specialization: Mapped[str] = mapped_column(
+        String(200),
+        default="Electronics and Communication Engineering",
+    )
+    college: Mapped[str] = mapped_column(String(255), default="")
+    university: Mapped[str] = mapped_column(String(255), default="")
+    academic_status: Mapped[str] = mapped_column(
+        String(120),
+        default="Final-year student (degree pending)",
+    )
+    expected_graduation_year: Mapped[int] = mapped_column(Integer, default=2027)
+    technical_skills_json: Mapped[str] = mapped_column(
+        Text,
+        default='["Digital Electronics", "Analog Circuits", "VLSI Basics", "PCB Design", "Embedded Systems"]',
+    )
+    programming_skills_json: Mapped[str] = mapped_column(
+        Text,
+        default='["C", "Embedded C", "Verilog", "Python"]',
+    )
+    projects_json: Mapped[str] = mapped_column(Text, default="[]")
+    internships_json: Mapped[str] = mapped_column(Text, default="[]")
+    certifications_json: Mapped[str] = mapped_column(Text, default="[]")
+    experience_level: Mapped[str] = mapped_column(String(64), default="Fresher")
+    preferred_domains_json: Mapped[str] = mapped_column(
+        Text,
+        default='["Core ECE", "Electronics", "Hardware", "VLSI", "PCB Design", "Semiconductor", "Embedded"]',
+    )
+    preferred_locations_json: Mapped[str] = mapped_column(Text, default='["Chennai", "Bengaluru", "Remote"]')
+    preferred_work_modes_json: Mapped[str] = mapped_column(Text, default='["On-site", "Hybrid", "Remote"]')
+    minimum_salary_inr: Mapped[int] = mapped_column(Integer, default=20000)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+        onupdate=utcnow,
+    )
+
+
+class EligibilityStatus(str, Enum):
+    ELIGIBLE = "ELIGIBLE"
+    INELIGIBLE = "INELIGIBLE"
+    NEEDS_CLARIFICATION = "NEEDS_CLARIFICATION"
+    INSUFFICIENT_INFORMATION = "INSUFFICIENT_INFORMATION"
+
+
+class EligibilityCheck(Base):
+    __tablename__ = "eligibility_checks"
+    __table_args__ = (
+        Index("ix_eligibility_checks_candidate_eval", "candidate_profile_id", "evaluated_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    opportunity_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    resume_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("resumes.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    candidate_profile_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("candidate_profiles.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    qualification_verdict: Mapped[str] = mapped_column(String(200), default="")
+    matched_requirements_json: Mapped[str] = mapped_column(Text, default="[]")
+    failed_requirements_json: Mapped[str] = mapped_column(Text, default="[]")
+    missing_information_json: Mapped[str] = mapped_column(Text, default="[]")
+    explanation: Mapped[str] = mapped_column(Text, default="")
+    evidence_json: Mapped[str] = mapped_column(Text, default="{}")
+    evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

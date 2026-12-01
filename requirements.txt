@@ -14,3 +14,4 @@ tzdata==2024.2
 beautifulsoup4==4.13.3
 pymupdf==1.25.5
 apscheduler==3.11.0
+python-multipart==0.0.20

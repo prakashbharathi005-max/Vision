@@ -8,6 +8,8 @@ const state = {
   conversations: [],
   clarifications: [],
   notifications: [],
+  resumes: [],
+  candidateProfile: null,
 };
 
 async function apiFetch(url, options = {}) {
@@ -284,6 +286,7 @@ async function loadAll() {
     renderMemories();
     renderConversationsAndClarifications();
     await loadNotifications();
+    await loadJobIntelligence();
 
     const logList = document.getElementById("recentAuditList");
     logList.innerHTML =
@@ -572,6 +575,123 @@ async function retryNotification(id) {
   }
 }
 
+async function loadJobIntelligence() {
+  try {
+    const [resumes, cand] = await Promise.all([
+      apiFetch("/api/v1/resumes"),
+      apiFetch("/api/v1/candidate-profile"),
+    ]);
+    state.resumes = resumes;
+    state.candidateProfile = cand;
+    renderResumes();
+    populateCandidateProfile(cand);
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+function renderResumes() {
+  const box = document.getElementById("resumesList");
+  if (!box) return;
+  box.innerHTML =
+    state.resumes
+      .map((r) => {
+        const statusColor = r.parsing_status === "PARSED" ? "success" : r.parsing_status === "SCANNED_NO_OCR" ? "warning" : "danger";
+        return `
+        <div class="border-bottom border-secondary-subtle py-2">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              ${r.is_primary ? '<span class="badge text-bg-info text-dark me-1">PRIMARY</span>' : ""}
+              <span class="badge text-bg-${statusColor} me-1">${escapeHtml(r.parsing_status)}</span>
+              <strong>${escapeHtml(r.label)}</strong>
+              <div class="text-secondary">${escapeHtml(r.original_filename)} (${Math.round(r.file_size / 1024)} KB)</div>
+              ${r.parsing_error ? `<div class="text-warning">${escapeHtml(r.parsing_error)}</div>` : ""}
+            </div>
+            <div class="d-flex flex-wrap gap-1">
+              ${!r.is_primary ? `<button class="btn btn-sm btn-outline-info" onclick="setPrimaryResume(${r.id})">Set Primary</button>` : ""}
+              <button class="btn btn-sm btn-outline-secondary" onclick="previewResume(${r.id})">Preview</button>
+              <button class="btn btn-sm btn-outline-warning" onclick="reprocessResume(${r.id})">Reprocess</button>
+              <button class="btn btn-sm btn-outline-danger" onclick="deleteResumeItem(${r.id})">Delete</button>
+            </div>
+          </div>
+        </div>`;
+      })
+      .join("") || `<div class="text-secondary py-2">No resumes uploaded yet.</div>`;
+}
+
+function populateCandidateProfile(c) {
+  if (!c) return;
+  document.getElementById("candStatusBanner").textContent = `${c.qualification} • ${c.academic_status} (Expected ${c.expected_graduation_year})`;
+  document.getElementById("candName").value = c.name || "";
+  document.getElementById("candEmail").value = c.email || "";
+  document.getElementById("candPhone").value = c.phone || "";
+  document.getElementById("candQual").value = c.qualification || "";
+  document.getElementById("candSpec").value = c.specialization || "";
+  document.getElementById("candAcadStatus").value = c.academic_status || "";
+  document.getElementById("candGradYear").value = c.expected_graduation_year || 2027;
+  document.getElementById("candExp").value = c.experience_level || "Fresher";
+  document.getElementById("candSalary").value = c.minimum_salary_inr || 20000;
+  document.getElementById("candCollege").value = c.college || "";
+  document.getElementById("candUniversity").value = c.university || "";
+  document.getElementById("candTechSkills").value = (c.technical_skills || []).join(", ");
+  document.getElementById("candProgSkills").value = (c.programming_skills || []).join(", ");
+  document.getElementById("candProjects").value = (c.projects || []).join(", ");
+  document.getElementById("candDomains").value = (c.preferred_domains || []).join(", ");
+  document.getElementById("candLocations").value = (c.preferred_locations || []).join(", ");
+}
+
+async function setPrimaryResume(id) {
+  try {
+    await apiFetch(`/api/v1/resumes/${id}/set-primary`, { method: "POST" });
+    showToast("Primary resume updated.", "success");
+    await loadJobIntelligence();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function reprocessResume(id) {
+  try {
+    await apiFetch(`/api/v1/resumes/${id}/reprocess`, { method: "POST" });
+    showToast("Resume reprocessed.", "info");
+    await loadJobIntelligence();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function deleteResumeItem(id) {
+  try {
+    await apiFetch(`/api/v1/resumes/${id}`, { method: "DELETE" });
+    showToast("Resume deleted.", "info");
+    await loadJobIntelligence();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+function previewResume(id) {
+  const r = state.resumes.find((x) => x.id === id);
+  if (!r) return;
+  const corrected = window.prompt(
+    `Extracted Data for "${r.label}" (edit JSON if needed, or Cancel):`,
+    JSON.stringify(r.extracted_data || {}, null, 2)
+  );
+  if (corrected === null) return;
+  try {
+    const parsed = JSON.parse(corrected);
+    apiFetch(`/api/v1/resumes/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ extracted_data: parsed }),
+    }).then(() => {
+      showToast("Extracted resume data updated.", "success");
+      loadJobIntelligence();
+    });
+  } catch {
+    showToast("Invalid JSON format.", "danger");
+  }
+}
+
 async function exportUserData() {
   try {
     const data = await apiFetch("/api/v1/memory/export");
@@ -641,6 +761,105 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("remViewFilter")?.addEventListener("change", loadAll);
   document.getElementById("notifFilterMode")?.addEventListener("change", loadNotifications);
   document.getElementById("notifPriorityFilter")?.addEventListener("change", loadNotifications);
+
+  document.getElementById("resumeUploadForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fileInput = document.getElementById("resFile");
+    if (!fileInput.files.length) return;
+    const formData = new FormData();
+    formData.append("file", fileInput.files[0]);
+    formData.append("label", document.getElementById("resLabel").value.trim());
+    formData.append("is_primary", document.getElementById("resPrimary").checked ? "true" : "false");
+    try {
+      const res = await fetch("/api/v1/resumes", { method: "POST", body: formData });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Upload failed");
+      e.target.reset();
+      showToast(`Resume uploaded (${data.parsing_status}).`, "success");
+      await loadJobIntelligence();
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
+
+  document.getElementById("candidateProfileForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const splitCsv = (id) =>
+      document
+        .getElementById(id)
+        .value.split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    try {
+      await apiFetch("/api/v1/candidate-profile", {
+        method: "PUT",
+        body: JSON.stringify({
+          name: document.getElementById("candName").value.trim(),
+          email: document.getElementById("candEmail").value.trim(),
+          phone: document.getElementById("candPhone").value.trim(),
+          qualification: document.getElementById("candQual").value.trim(),
+          specialization: document.getElementById("candSpec").value.trim(),
+          academic_status: document.getElementById("candAcadStatus").value.trim(),
+          expected_graduation_year: Number(document.getElementById("candGradYear").value),
+          experience_level: document.getElementById("candExp").value.trim(),
+          minimum_salary_inr: Number(document.getElementById("candSalary").value),
+          college: document.getElementById("candCollege").value.trim(),
+          university: document.getElementById("candUniversity").value.trim(),
+          technical_skills: splitCsv("candTechSkills"),
+          programming_skills: splitCsv("candProgSkills"),
+          projects: splitCsv("candProjects"),
+          preferred_domains: splitCsv("candDomains"),
+          preferred_locations: splitCsv("candLocations"),
+        }),
+      });
+      showToast("Candidate profile saved.", "success");
+      await loadJobIntelligence();
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
+
+  document.getElementById("eligibilityForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const toBoolOrNull = (v) => (v === "true" ? true : v === "false" ? false : null);
+    const splitVal = (id) =>
+      document
+        .getElementById(id)
+        .value.split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    const minExpRaw = document.getElementById("eligMinExp").value;
+    try {
+      const res = await apiFetch("/api/v1/eligibility/evaluate", {
+        method: "POST",
+        body: JSON.stringify({
+          required_qualification: document.getElementById("eligQual").value.trim(),
+          requires_completed_degree: toBoolOrNull(document.getElementById("eligCompletedDegree").value),
+          final_year_accepted: toBoolOrNull(document.getElementById("eligFinalYear").value),
+          min_experience_years: minExpRaw === "" ? null : Number(minExpRaw),
+          mandatory_skills: splitVal("eligMandatorySkills"),
+          preferred_skills: splitVal("eligPreferredSkills"),
+        }),
+      });
+      const box = document.getElementById("eligibilityResultBox");
+      const colorMap = {
+        ELIGIBLE: "success",
+        INELIGIBLE: "danger",
+        NEEDS_CLARIFICATION: "warning",
+        INSUFFICIENT_INFORMATION: "secondary",
+      };
+      box.className = `mt-3 alert alert-${colorMap[res.status] || "secondary"} small`;
+      box.innerHTML = `
+        <div><strong>Status:</strong> ${escapeHtml(res.status)}</div>
+        <div><strong>Explanation:</strong> ${escapeHtml(res.explanation)}</div>
+        <div><strong>Matched:</strong> ${escapeHtml((res.matched_requirements || []).join("; ") || "None")}</div>
+        <div><strong>Failed:</strong> ${escapeHtml((res.failed_requirements || []).join("; ") || "None")}</div>
+        <div><strong>Missing:</strong> ${escapeHtml((res.missing_information || []).join("; ") || "None")}</div>`;
+      box.classList.remove("d-none");
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
 
   document.getElementById("reminderNlForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();

@@ -21,6 +21,7 @@
 
         <ul class="nav nav-pills flex-column">
           <li class="nav-item"><button class="nav-link w-100 text-start active" data-tab="home">Home</button></li>
+          <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="jobs">Job Intelligence</button></li>
           <li class="nav-item"><button class="nav-link w-100 text-start d-flex justify-content-between align-items-center" data-tab="notifications"><span>Notification Center</span><span id="navUnreadBadge" class="badge text-bg-info text-dark d-none">0</span></button></li>
           <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="tasks">Personal Tasks &amp; Reminders</button></li>
           <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="memory">Memory &amp; Context</button></li>
@@ -119,6 +120,154 @@
             <div class="vision-card p-3">
               <h6 class="mb-2">Recent Audit Activity</h6>
               <ul id="recentAuditList" class="list-group list-group-flush small"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- JOB INTELLIGENCE TAB (Stage 4.1) -->
+      <section id="tab-jobs" class="vision-tab d-none">
+        <h3 class="mb-3">Job Intelligence &amp; Eligibility (Stage 4.1)</h3>
+        <div class="row g-3">
+          <!-- Resume Manager -->
+          <div class="col-lg-6">
+            <div class="vision-card p-3 mb-3">
+              <h5 class="mb-2">Resume Manager (PDF)</h5>
+              <form id="resumeUploadForm" class="row g-2 mb-3">
+                <div class="col-md-5">
+                  <input id="resLabel" type="text" class="form-control form-control-sm" placeholder="Label (e.g. VLSI Resume v1)" required />
+                </div>
+                <div class="col-md-7">
+                  <input id="resFile" type="file" accept=".pdf,application/pdf" class="form-control form-control-sm" required />
+                </div>
+                <div class="col-6 d-flex align-items-center">
+                  <div class="form-check">
+                    <input id="resPrimary" class="form-check-input" type="checkbox" />
+                    <label class="form-check-label small" for="resPrimary">Set as Primary</label>
+                  </div>
+                </div>
+                <div class="col-6 d-grid">
+                  <button type="submit" class="btn btn-sm btn-info text-dark fw-semibold">Upload &amp; Parse PDF</button>
+                </div>
+              </form>
+              <div id="resumesList" class="small"></div>
+            </div>
+
+            <!-- Eligibility Tester -->
+            <div class="vision-card p-3">
+              <h5 class="mb-2">Strict Eligibility Tester</h5>
+              <p class="small text-secondary mb-2">Test manual job requirements against your Candidate Profile (degree pending until 2027).</p>
+              <form id="eligibilityForm" class="row g-2">
+                <div class="col-12">
+                  <input id="eligQual" type="text" class="form-control form-control-sm" placeholder="Required qualification (e.g. B.E. ECE)" />
+                </div>
+                <div class="col-6">
+                  <select id="eligCompletedDegree" class="form-select form-select-sm">
+                    <option value="">Completed degree? (Unspecified)</option>
+                    <option value="true">Completed degree required</option>
+                    <option value="false">Not required</option>
+                  </select>
+                </div>
+                <div class="col-6">
+                  <select id="eligFinalYear" class="form-select form-select-sm">
+                    <option value="">Final-year accepted? (Unspecified)</option>
+                    <option value="true">Final-year accepted</option>
+                    <option value="false">Final-year NOT accepted</option>
+                  </select>
+                </div>
+                <div class="col-6">
+                  <input id="eligMinExp" type="number" step="0.5" min="0" class="form-control form-control-sm" placeholder="Min experience (years)" />
+                </div>
+                <div class="col-6">
+                  <input id="eligMandatorySkills" type="text" class="form-control form-control-sm" placeholder="Mandatory skills (comma-separated)" />
+                </div>
+                <div class="col-12">
+                  <input id="eligPreferredSkills" type="text" class="form-control form-control-sm" placeholder="Preferred skills (optional, comma-separated)" />
+                </div>
+                <div class="col-12 d-grid">
+                  <button type="submit" class="btn btn-sm btn-outline-info">Evaluate Eligibility</button>
+                </div>
+              </form>
+              <div id="eligibilityResultBox" class="mt-3 d-none"></div>
+            </div>
+          </div>
+
+          <!-- Candidate Profile -->
+          <div class="col-lg-6">
+            <div class="vision-card p-3">
+              <h5 class="mb-2">Candidate Profile</h5>
+              <div class="alert alert-dark border-info-subtle py-2 px-3 small mb-3">
+                <strong>Academic Status:</strong> <span id="candStatusBanner" class="text-info">-</span>
+              </div>
+              <form id="candidateProfileForm" class="row g-2 small">
+                <div class="col-md-6">
+                  <label class="form-label mb-1">Full Name</label>
+                  <input id="candName" type="text" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label mb-1">Email</label>
+                  <input id="candEmail" type="email" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label mb-1">Phone</label>
+                  <input id="candPhone" type="text" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label mb-1">Qualification</label>
+                  <input id="candQual" type="text" class="form-control form-control-sm" required />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label mb-1">Specialization</label>
+                  <input id="candSpec" type="text" class="form-control form-control-sm" required />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label mb-1">Academic Status</label>
+                  <input id="candAcadStatus" type="text" class="form-control form-control-sm" required />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label mb-1">Graduation Year</label>
+                  <input id="candGradYear" type="number" class="form-control form-control-sm" required />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label mb-1">Experience</label>
+                  <input id="candExp" type="text" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label mb-1">Min Salary (INR/mo)</label>
+                  <input id="candSalary" type="number" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label mb-1">College</label>
+                  <input id="candCollege" type="text" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label mb-1">University</label>
+                  <input id="candUniversity" type="text" class="form-control form-control-sm" />
+                </div>
+                <div class="col-12">
+                  <label class="form-label mb-1">Technical Skills (comma-separated)</label>
+                  <input id="candTechSkills" type="text" class="form-control form-control-sm" />
+                </div>
+                <div class="col-12">
+                  <label class="form-label mb-1">Programming Skills (comma-separated)</label>
+                  <input id="candProgSkills" type="text" class="form-control form-control-sm" />
+                </div>
+                <div class="col-12">
+                  <label class="form-label mb-1">Projects (comma-separated)</label>
+                  <input id="candProjects" type="text" class="form-control form-control-sm" />
+                </div>
+                <div class="col-12">
+                  <label class="form-label mb-1">Preferred Domains (comma-separated)</label>
+                  <input id="candDomains" type="text" class="form-control form-control-sm" />
+                </div>
+                <div class="col-12">
+                  <label class="form-label mb-1">Preferred Locations (comma-separated)</label>
+                  <input id="candLocations" type="text" class="form-control form-control-sm" />
+                </div>
+                <div class="col-12 d-grid mt-2">
+                  <button type="submit" class="btn btn-sm btn-info text-dark fw-semibold">Save Candidate Profile</button>
+                </div>
+              </form>
             </div>
           </div>
         </div>

@@ -1,9 +1,10 @@
 """REST API v1 endpoints shared by Web Dashboard and Telegram Bot."""
 
 from datetime import datetime, timezone
+import json
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app import __version__
@@ -16,10 +17,14 @@ from app.schemas.core import (
     ApprovalDecision,
     ApprovalOut,
     AuditLogOut,
+    CandidateProfileOut,
+    CandidateProfileUpdate,
     ChatRequest,
     ChatResponse,
     ClarificationOut,
     ConversationMessageOut,
+    EligibilityCheckOut,
+    EligibilityEvaluateRequest,
     MemoryCreate,
     MemoryOut,
     MemoryUpdate,
@@ -33,6 +38,8 @@ from app.schemas.core import (
     ReminderRescheduleRequest,
     ReminderSnoozeRequest,
     ReminderUpdate,
+    ResumeOut,
+    ResumeUpdateRequest,
     SettingsStatusOut,
     SourceStatusDetailOut,
     TaskCreate,
@@ -60,9 +67,20 @@ from app.services.memory_service import (
     update_memory,
     upsert_memory,
 )
+from app.services.candidate_service import get_or_create_candidate_profile, update_candidate_profile
+from app.services.eligibility_service import evaluate_eligibility
 from app.services.notification_service import retry_failed_notification
 from app.services.official_monitor_service import seed_official_sources
 from app.services.profile_service import get_or_create_profile, update_profile
+from app.services.resume_service import (
+    delete_resume,
+    get_resume_or_404,
+    list_resumes,
+    reprocess_resume,
+    set_primary_resume,
+    update_resume_extracted_data,
+    upload_resume,
+)
 from app.services.reminder_service import (
     complete_reminder,
     create_reminder as create_reminder_record,
@@ -531,3 +549,136 @@ def get_official_source_status(source_id: int, db: Session = Depends(get_db)):
         .all()
     )
     return SourceStatusDetailOut(source=source, recent_logs=logs)
+
+
+# --- Stage 4.1: Resumes, Candidate Profile & Strict Eligibility Engine ---
+
+def _resume_to_out(r) -> ResumeOut:
+    return ResumeOut(
+        id=r.id,
+        label=r.label,
+        original_filename=r.original_filename,
+        mime_type=r.mime_type,
+        file_size=r.file_size,
+        extracted_text=r.extracted_text,
+        extracted_data=json.loads(r.extracted_data_json or "{}"),
+        is_primary=r.is_primary,
+        parsing_status=r.parsing_status,
+        parsing_error=r.parsing_error,
+        created_at=r.created_at,
+        updated_at=r.updated_at,
+    )
+
+
+def _candidate_to_out(p) -> CandidateProfileOut:
+    return CandidateProfileOut(
+        id=p.id,
+        name=p.name,
+        email=p.email,
+        phone=p.phone,
+        qualification=p.qualification,
+        degree=p.degree,
+        specialization=p.specialization,
+        college=p.college,
+        university=p.university,
+        academic_status=p.academic_status,
+        expected_graduation_year=p.expected_graduation_year,
+        technical_skills=json.loads(p.technical_skills_json or "[]"),
+        programming_skills=json.loads(p.programming_skills_json or "[]"),
+        projects=json.loads(p.projects_json or "[]"),
+        internships=json.loads(p.internships_json or "[]"),
+        certifications=json.loads(p.certifications_json or "[]"),
+        experience_level=p.experience_level,
+        preferred_domains=json.loads(p.preferred_domains_json or "[]"),
+        preferred_locations=json.loads(p.preferred_locations_json or "[]"),
+        preferred_work_modes=json.loads(p.preferred_work_modes_json or "[]"),
+        minimum_salary_inr=p.minimum_salary_inr,
+        created_at=p.created_at,
+        updated_at=p.updated_at,
+    )
+
+
+@router.get("/resumes", response_model=List[ResumeOut])
+def get_resumes(db: Session = Depends(get_db)):
+    return [_resume_to_out(r) for r in list_resumes(db)]
+
+
+@router.post("/resumes", response_model=ResumeOut, status_code=status.HTTP_201_CREATED)
+async def post_resume(
+    file: UploadFile = File(...),
+    label: str = Form("Primary Resume"),
+    is_primary: bool = Form(False),
+    db: Session = Depends(get_db),
+):
+    content = await file.read()
+    r = upload_resume(
+        db,
+        label=label,
+        original_filename=file.filename or "resume.pdf",
+        mime_type=file.content_type or "application/pdf",
+        file_bytes=content,
+        is_primary=is_primary,
+        actor="dashboard",
+    )
+    return _resume_to_out(r)
+
+
+@router.get("/resumes/{resume_id}", response_model=ResumeOut)
+def get_resume_detail(resume_id: int, db: Session = Depends(get_db)):
+    return _resume_to_out(get_resume_or_404(db, resume_id))
+
+
+@router.put("/resumes/{resume_id}", response_model=ResumeOut)
+def put_resume(resume_id: int, payload: ResumeUpdateRequest, db: Session = Depends(get_db)):
+    r = update_resume_extracted_data(
+        db,
+        resume_id,
+        label=payload.label,
+        extracted_data=payload.extracted_data,
+        actor="dashboard",
+    )
+    return _resume_to_out(r)
+
+
+@router.delete("/resumes/{resume_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_resume(resume_id: int, db: Session = Depends(get_db)):
+    delete_resume(db, resume_id, actor="dashboard")
+
+
+@router.post("/resumes/{resume_id}/reprocess", response_model=ResumeOut)
+def post_reprocess_resume(resume_id: int, db: Session = Depends(get_db)):
+    return _resume_to_out(reprocess_resume(db, resume_id, actor="dashboard"))
+
+
+@router.post("/resumes/{resume_id}/set-primary", response_model=ResumeOut)
+def post_set_primary_resume(resume_id: int, db: Session = Depends(get_db)):
+    return _resume_to_out(set_primary_resume(db, resume_id, actor="dashboard"))
+
+
+@router.get("/candidate-profile", response_model=CandidateProfileOut)
+def get_candidate_profile(db: Session = Depends(get_db)):
+    return _candidate_to_out(get_or_create_candidate_profile(db))
+
+
+@router.put("/candidate-profile", response_model=CandidateProfileOut)
+def put_candidate_profile(payload: CandidateProfileUpdate, db: Session = Depends(get_db)):
+    return _candidate_to_out(update_candidate_profile(db, payload, actor="dashboard"))
+
+
+@router.post("/eligibility/evaluate", response_model=EligibilityCheckOut)
+def post_evaluate_eligibility(payload: EligibilityEvaluateRequest, db: Session = Depends(get_db)):
+    chk = evaluate_eligibility(db, payload, actor="dashboard")
+    return EligibilityCheckOut(
+        id=chk.id,
+        opportunity_id=chk.opportunity_id,
+        resume_id=chk.resume_id,
+        candidate_profile_id=chk.candidate_profile_id,
+        status=chk.status,
+        qualification_verdict=chk.qualification_verdict,
+        matched_requirements=json.loads(chk.matched_requirements_json or "[]"),
+        failed_requirements=json.loads(chk.failed_requirements_json or "[]"),
+        missing_information=json.loads(chk.missing_information_json or "[]"),
+        explanation=chk.explanation,
+        evidence=json.loads(chk.evidence_json or "{}"),
+        evaluated_at=chk.evaluated_at,
+    )
