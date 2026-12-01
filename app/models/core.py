@@ -90,6 +90,9 @@ class UserProfile(Base):
     )
     eligibility_strict_mode: Mapped[bool] = mapped_column(Boolean, default=True)
     timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata")
+    quiet_hours_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    quiet_hours_start: Mapped[str] = mapped_column(String(5), default="22:30", server_default="22:30")
+    quiet_hours_end: Mapped[str] = mapped_column(String(5), default="06:00", server_default="06:00")
     skills: Mapped[str] = mapped_column(
         Text,
         default="Digital Electronics, Analog Circuits, Embedded C, Verilog Basics, PCB Design Basics",
@@ -172,15 +175,72 @@ class Approval(Base):
     executed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class NotificationPriority(str, Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    URGENT = "urgent"
+
+
+class NotificationStatus(str, Enum):
+    QUEUED = "QUEUED"
+    SENDING = "SENDING"
+    SENT = "SENT"
+    RETRYING = "RETRYING"
+    FAILED = "FAILED"
+    SUPPRESSED_QUIET_HOURS = "SUPPRESSED_QUIET_HOURS"
+    UNCERTAIN = "UNCERTAIN"
+
+
 class Notification(Base):
     __tablename__ = "notifications"
+    __table_args__ = (
+        Index("ix_notifications_status_next_retry", "status", "next_retry_at"),
+        Index("ix_notifications_idempotency_key", "idempotency_key", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     channel: Mapped[str] = mapped_column(String(32), default="dashboard")
+    source_agent: Mapped[str] = mapped_column(String(64), default="orchestrator", server_default="orchestrator")
+    priority: Mapped[str] = mapped_column(String(16), default=NotificationPriority.MEDIUM.value, server_default="medium")
+    idempotency_key: Mapped[str | None] = mapped_column(String(160), nullable=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default=NotificationStatus.QUEUED.value, server_default="QUEUED")
+    retry_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    max_retries: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
+    next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deferred_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_read: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    deliveries: Mapped[list["NotificationDelivery"]] = relationship(
+        "NotificationDelivery",
+        back_populates="notification",
+        cascade="all, delete-orphan",
+    )
+
+
+class NotificationDelivery(Base):
+    __tablename__ = "notification_deliveries"
+    __table_args__ = (
+        Index("ix_notification_deliveries_notif_id", "notification_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    notification_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("notifications.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    channel: Mapped[str] = mapped_column(String(32), nullable=False)
+    attempt_no: Mapped[int] = mapped_column(Integer, default=1)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    error_message: Mapped[str] = mapped_column(Text, default="")
+    delivered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    notification: Mapped[Notification] = relationship("Notification", back_populates="deliveries")
 
 
 class AuditLog(Base):
