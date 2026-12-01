@@ -2,7 +2,7 @@
 
 - **Date**: 2026-12-01
 - **Command**: `.\.venv\Scripts\pytest.exe -v`
-- **Result**: **29 passed, 0 failed** (9.87s)
+- **Result**: **32 passed, 0 failed** (15.05s)
 
 ## Phase 1 & 1.1 Tests (`tests/test_core_v0_1.py`)
 - 8/8 PASSED
@@ -17,8 +17,9 @@
 - 5/5 PASSED
 
 ## Phase 3 – Stage 3.3 Tests (`tests/test_stage3_3_official_monitor.py`)
-- `test_stage3_3_migration_reversible` — PASSED
-- `test_official_domain_validation_and_registry_seed` — PASSED
-- `test_mocked_fetch_change_detection_pdf_extraction_and_dedup` — PASSED
-- `test_pdf_missing_fields_marked_unknown_never_fabricated` — PASSED
-- `test_timeouts_http_errors_and_security_controls` — PASSED
+- 5/5 PASSED
+
+## Phase 3 – Stage 3.4 Tests (`tests/test_stage3_4_scheduler_and_telegram.py`)
+- `test_scheduler_startup_shutdown_single_instance_and_jobs` — PASSED
+- `test_telegram_adapter_security_timeouts_rate_limits_and_missing_creds` — PASSED
+- `test_scheduler_jobs_briefing_dispatcher_monitor_and_restart_safety` — PASSED

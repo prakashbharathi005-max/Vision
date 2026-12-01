@@ -68,3 +68,25 @@ Without a key, VISION runs in **Safe Fallback / Demo Mode** with zero API cost.
   Copy-Item .\data\vision.db ".\data\vision_backup_$(Get-Date -Format 'yyyyMMdd_HHmm').db"
   ```
 - **If `python` command is not recognized**: Open a fresh PowerShell window after installing Python 3.12, or use `.\.venv\Scripts\python.exe` directly inside this project folder.
+
+---
+
+## 5. Standalone Background Scheduler (Stage 3.4)
+
+Run the APScheduler worker independently of the web dashboard (`Asia/Kolkata` timezone):
+
+```powershell
+# Start standalone scheduler (uses single-instance lock in data\vision_scheduler.lock)
+.\.venv\Scripts\python.exe -m app.scheduler.runner
+```
+
+- **Stop cleanly**: Press `Ctrl+C` in the PowerShell window.
+- **Inspect logs**: View `logs\scheduler.log` (secrets/tokens are never logged).
+- **Default Schedules (`Asia/Kolkata`)**:
+  - `06:30` daily: Morning briefing
+  - `07:00` daily: Official exam-source scan
+  - `21:00` daily: Daily progress check
+  - `Sunday 19:00`: Weekly review
+  - Every `60s`: Due reminder & notification dispatcher
+- **Run full test suite**: `.\.venv\Scripts\pytest.exe -v`
+- **Laptop Sleep / Shutdown Limitation**: While running locally on Windows 11, scheduled jobs and Telegram alerts pause if your laptop sleeps or shuts down. True 24/7 phone delivery when your laptop is off will activate only after cloud deployment in a later phase.

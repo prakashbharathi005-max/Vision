@@ -36,6 +36,19 @@ class Settings(BaseSettings):
     telegram_bot_token: Optional[str] = Field(default=None)
     telegram_allowed_user_id: Optional[str] = Field(default=None)
 
+    # Scheduler defaults (Asia/Kolkata)
+    morning_briefing_hour: int = 6
+    morning_briefing_minute: int = 30
+    exam_scan_hour: int = 7
+    exam_scan_minute: int = 0
+    daily_review_hour: int = 21
+    daily_review_minute: int = 0
+    weekly_review_day: str = "sun"
+    weekly_review_hour: int = 19
+    weekly_review_minute: int = 0
+    dispatcher_interval_seconds: int = 60
+    scheduler_lock_file: str = str(BASE_DIR / "data" / "vision_scheduler.lock")
+
     @property
     def is_gemini_configured(self) -> bool:
         return bool(self.gemini_api_key and self.gemini_api_key.strip())

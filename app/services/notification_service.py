@@ -6,9 +6,12 @@ from datetime import datetime, time, timedelta, timezone
 from typing import Dict, Optional
 from zoneinfo import ZoneInfo
 
+import requests
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+
+from app.config import get_settings
 
 from app.models.core import (
     Notification,
@@ -47,25 +50,95 @@ class DashboardChannelAdapter(NotificationChannelAdapter):
         return DeliveryResult(status="SENT")
 
 
-class StubTelegramChannelAdapter(NotificationChannelAdapter):
+class TelegramChannelAdapter(NotificationChannelAdapter):
     """
-    Placeholder Telegram adapter for Stage 3.1.
-    Real Telegram sending is intentionally not activated in Stage 3.1.
+    Secure Telegram Bot API delivery adapter.
+    Reads credentials from environment variables only, restricts delivery strictly
+    to TELEGRAM_ALLOWED_USER_ID, and treats uncertain network timeouts safely.
     """
 
     channel_name = "telegram"
 
+    def __init__(
+        self,
+        *,
+        http_client=None,
+        target_chat_id: Optional[int] = None,
+        timeout_seconds: int = 10,
+    ) -> None:
+        self._http = http_client or requests
+        self._target_chat_id = target_chat_id
+        self._timeout = timeout_seconds
+
     def send(self, notification: Notification) -> DeliveryResult:
+        settings = get_settings()
+        if not settings.is_telegram_configured:
+            return DeliveryResult(
+                status="FAILED",
+                error_message="Telegram delivery is safely disabled (missing credentials).",
+            )
+
+        allowed_id = settings.allowed_telegram_user_id_int
+        if allowed_id is None or allowed_id <= 0:
+            return DeliveryResult(
+                status="FAILED",
+                error_message="Invalid TELEGRAM_ALLOWED_USER_ID configuration.",
+            )
+
+        recipient = self._target_chat_id if self._target_chat_id is not None else allowed_id
+        if recipient != allowed_id:
+            return DeliveryResult(
+                status="FAILED",
+                error_message="Unauthorized Telegram recipient rejected.",
+            )
+
+        token = (settings.telegram_bot_token or "").strip()
+        url = f"https://api.telegram.org/bot{token}/sendMessage"
+        text = f"*{notification.title}*\n\n{notification.message}"[:4000]
+
+        try:
+            resp = self._http.post(
+                url,
+                json={"chat_id": allowed_id, "text": text},
+                timeout=self._timeout,
+            )
+        except (requests.Timeout, requests.ConnectionError) as exc:
+            # Timeout/connection drop after request dispatch may have succeeded server-side.
+            return DeliveryResult(
+                status="UNCERTAIN",
+                error_message=f"Uncertain Telegram network outcome ({type(exc).__name__}).",
+            )
+        except Exception as exc:
+            return DeliveryResult(
+                status="FAILED",
+                error_message=f"Telegram request failed ({type(exc).__name__}).",
+            )
+
+        if resp.status_code == 200:
+            try:
+                body = resp.json()
+                if body.get("ok") is True:
+                    return DeliveryResult(status="SENT")
+                return DeliveryResult(
+                    status="FAILED",
+                    error_message=f"Telegram API rejected message: {str(body.get('description', 'unknown'))[:200]}",
+                )
+            except ValueError:
+                return DeliveryResult(status="UNCERTAIN", error_message="Invalid JSON from Telegram API.")
+
+        if resp.status_code == 429:
+            return DeliveryResult(status="FAILED", error_message="Telegram rate limit (HTTP 429).")
+
         return DeliveryResult(
             status="FAILED",
-            error_message="Telegram delivery is disabled in Stage 3.1 (stub adapter).",
+            error_message=f"Telegram API error (HTTP {resp.status_code}).",
         )
 
 
 def default_adapters() -> Dict[str, NotificationChannelAdapter]:
     return {
         "dashboard": DashboardChannelAdapter(),
-        "telegram": StubTelegramChannelAdapter(),
+        "telegram": TelegramChannelAdapter(),
     }
 
 
