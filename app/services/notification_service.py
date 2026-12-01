@@ -465,3 +465,45 @@ def get_delivery_history(db: Session, notification_id: int) -> list[Notification
         .order_by(NotificationDelivery.attempt_no.asc(), NotificationDelivery.id.asc())
         .all()
     )
+
+
+def retry_failed_notification(
+    db: Session,
+    notification_id: int,
+    *,
+    adapters: Optional[Dict[str, NotificationChannelAdapter]] = None,
+    now_utc: Optional[datetime] = None,
+) -> Notification:
+    """
+    Safely retry an eligible FAILED notification through the centralized delivery engine.
+    Blocks retrying SENT, SENDING, or UNCERTAIN notifications to prevent duplicate sends.
+    """
+    from fastapi import HTTPException, status as http_status
+
+    notif = db.get(Notification, notification_id)
+    if notif is None:
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail="Notification not found")
+
+    if notif.status not in {NotificationStatus.FAILED.value, NotificationStatus.RETRYING.value}:
+        raise HTTPException(
+            status_code=http_status.HTTP_409_CONFLICT,
+            detail=f"Notification in status '{notif.status}' is not eligible for retry.",
+        )
+
+    if notif.retry_count >= notif.max_retries:
+        notif.max_retries = notif.retry_count + 1
+    notif.status = NotificationStatus.QUEUED.value
+    notif.next_retry_at = None
+    record_audit(
+        db,
+        actor="dashboard",
+        action="notification.manual_retry",
+        entity_type="notification",
+        entity_id=notif.id,
+        details=f"Queued manual retry for {notif.channel}",
+    )
+    db.commit()
+    db.refresh(notif)
+
+    updated = deliver_notification(db, notif.id, adapters=adapters, now_utc=now_utc)
+    return updated or notif

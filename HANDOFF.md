@@ -1,20 +1,18 @@
 # VISION – Handoff Document
 
-- **Project**: VISION v0.2.0-alpha
-- **Current Phase**: Phase 2 Complete & Tested -> Ready for Phase 3 (pending owner approval)
+- **Project**: VISION v0.3.0-alpha
+- **Current Phase**: Phase 3 Complete & Verified -> Ready for Stage 3.5 commit & Phase 4 (pending owner approval)
 - **Last Agent**: Antigravity
 - **Date**: 2026-12-01
 
-## Completed Features
-- Phase 1: Core FastAPI + SQLite + Alembic + Bootstrap 5 Dark Dashboard + Approval Gate + Safe Telegram Bot.
-- Phase 2: AI Provider Abstraction, Separate Conversation History & Long-Term Memory, Memory Controls & JSON Export, Cross-Channel Telegram/Dashboard Context, Structured Pending Clarifications, Tamil/English/Tanglish Support, 14/14 `pytest` tests passing.
-
-## Restart Command (Windows 11 PowerShell)
+## Restart Commands (Windows 11 PowerShell)
 ```powershell
 cd c:\Users\praka\.gemini\antigravity\scratch\VISION
 .\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000
+# Optional standalone scheduler in a separate PowerShell window:
+.\.venv\Scripts\python.exe -m app.scheduler.runner
 ```
 
-## Exact Next Steps (Phase 3)
-1. Obtain owner approval to commit Phase 2 and begin Phase 3.
-2. Implement Centralized Notification Engine + APScheduler (`Asia/Kolkata`) with recurring reminders, snooze, retry, duplicate prevention, and notification history.
+## Exact Next Steps
+1. Obtain owner approval to commit Stage 3.5.
+2. Begin Phase 4 only after explicit owner approval.

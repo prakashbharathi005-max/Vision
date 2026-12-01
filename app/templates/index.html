@@ -21,6 +21,7 @@
 
         <ul class="nav nav-pills flex-column">
           <li class="nav-item"><button class="nav-link w-100 text-start active" data-tab="home">Home</button></li>
+          <li class="nav-item"><button class="nav-link w-100 text-start d-flex justify-content-between align-items-center" data-tab="notifications"><span>Notification Center</span><span id="navUnreadBadge" class="badge text-bg-info text-dark d-none">0</span></button></li>
           <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="tasks">Personal Tasks &amp; Reminders</button></li>
           <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="memory">Memory &amp; Context</button></li>
           <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="approvals">Approvals Gate</button></li>
@@ -121,6 +122,34 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <!-- NOTIFICATION CENTER TAB -->
+      <section id="tab-notifications" class="vision-tab d-none">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+          <h3 class="mb-0">Notification Center</h3>
+          <div class="d-flex flex-wrap gap-2">
+            <select id="notifFilterMode" class="form-select form-select-sm w-auto">
+              <option value="all" selected>All</option>
+              <option value="unread">Unread</option>
+              <option value="read">Read</option>
+              <option value="failed">Failed</option>
+            </select>
+            <select id="notifPriorityFilter" class="form-select form-select-sm w-auto">
+              <option value="" selected>All Priorities</option>
+              <option value="urgent">Urgent</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+            <button class="btn btn-sm btn-outline-success" onclick="markAllNotificationsRead()">Mark All Read</button>
+            <button class="btn btn-sm btn-outline-info" onclick="loadNotifications()">Refresh</button>
+          </div>
+        </div>
+
+        <div id="notificationsLoading" class="text-secondary small mb-2 d-none">Loading notifications...</div>
+        <div id="notificationsError" class="alert alert-danger py-2 px-3 d-none"></div>
+        <div id="notificationsList" class="d-flex flex-column gap-2"></div>
       </section>
 
       <!-- TASKS & REMINDERS TAB -->

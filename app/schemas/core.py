@@ -332,3 +332,35 @@ class SourceCheckLogOut(BaseModel):
 class SourceStatusDetailOut(BaseModel):
     source: OfficialSourceOut
     recent_logs: list[SourceCheckLogOut]
+
+
+class NotificationDeliveryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    notification_id: int
+    channel: str
+    attempt_no: int
+    status: str
+    error_message: str
+    delivered_at: datetime
+
+
+class NotificationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    channel: str
+    source_agent: str
+    priority: str
+    title: str
+    message: str
+    status: str
+    retry_count: int
+    max_retries: int
+    next_retry_at: Optional[datetime]
+    deferred_until: Optional[datetime]
+    sent_at: Optional[datetime]
+    is_read: bool
+    created_at: datetime
+    deliveries: list[NotificationDeliveryOut] = Field(default_factory=list)

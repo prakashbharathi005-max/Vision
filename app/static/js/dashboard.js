@@ -7,6 +7,7 @@ const state = {
   memories: [],
   conversations: [],
   clarifications: [],
+  notifications: [],
 };
 
 async function apiFetch(url, options = {}) {
@@ -282,6 +283,7 @@ async function loadAll() {
     renderSettings();
     renderMemories();
     renderConversationsAndClarifications();
+    await loadNotifications();
 
     const logList = document.getElementById("recentAuditList");
     logList.innerHTML =
@@ -462,6 +464,114 @@ async function clearConversations() {
   }
 }
 
+async function loadNotifications() {
+  const loadingEl = document.getElementById("notificationsLoading");
+  const errorEl = document.getElementById("notificationsError");
+  const listEl = document.getElementById("notificationsList");
+  if (!listEl) return;
+
+  const filterMode = document.getElementById("notifFilterMode")?.value || "all";
+  const priority = document.getElementById("notifPriorityFilter")?.value || "";
+  const qs = new URLSearchParams({ filter_mode: filterMode });
+  if (priority) qs.set("priority", priority);
+
+  loadingEl?.classList.remove("d-none");
+  errorEl?.classList.add("d-none");
+
+  try {
+    const items = await apiFetch(`/api/v1/notifications?${qs.toString()}`);
+    state.notifications = items;
+
+    const unreadCount = items.filter((n) => !n.is_read).length;
+    const badge = document.getElementById("navUnreadBadge");
+    if (badge) {
+      badge.textContent = unreadCount;
+      badge.classList.toggle("d-none", unreadCount === 0);
+    }
+
+    const prioColors = { urgent: "danger", high: "warning", medium: "info", low: "secondary" };
+    const statusColors = {
+      SENT: "success",
+      QUEUED: "primary",
+      RETRYING: "warning",
+      FAILED: "danger",
+      SUPPRESSED_QUIET_HOURS: "secondary",
+      UNCERTAIN: "warning",
+    };
+
+    listEl.innerHTML =
+      items
+        .map((n) => {
+          const pColor = prioColors[n.priority] || "secondary";
+          const sColor = statusColors[n.status] || "secondary";
+          const historyHtml = (n.deliveries || [])
+            .map(
+              (d) =>
+                `<div class="text-secondary">Attempt #${d.attempt_no} (${escapeHtml(d.channel)}): <strong>${escapeHtml(d.status)}</strong> ${d.error_message ? `&mdash; ${escapeHtml(d.error_message)}` : ""}</div>`
+            )
+            .join("");
+          return `
+          <div class="vision-card p-3 ${n.is_read ? "opacity-75" : "border-info"}">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+              <div>
+                <span class="badge text-bg-${pColor} me-1">${escapeHtml(n.priority.toUpperCase())}</span>
+                <span class="badge text-bg-${sColor} me-1">${escapeHtml(n.status)}</span>
+                <span class="badge text-bg-dark border border-secondary me-1">${escapeHtml(n.channel)}</span>
+                <span class="badge text-bg-dark border border-secondary">${escapeHtml(n.source_agent)}</span>
+                <h6 class="mt-2 mb-1 ${n.is_read ? "" : "text-info"}">${escapeHtml(n.title)}</h6>
+                <div class="small mb-2" style="white-space: pre-wrap;">${escapeHtml(n.message)}</div>
+                <div class="small text-secondary">Created: ${new Date(n.created_at).toLocaleString()} &bull; Retries: ${n.retry_count}/${n.max_retries}</div>
+              </div>
+              <div class="d-flex flex-wrap gap-1">
+                <button class="btn btn-sm btn-outline-${n.is_read ? "secondary" : "info"}" onclick="toggleNotificationRead(${n.id}, ${!n.is_read})">
+                  ${n.is_read ? "Mark Unread" : "Mark Read"}
+                </button>
+                ${n.status === "FAILED" ? `<button class="btn btn-sm btn-warning text-dark fw-semibold" onclick="retryNotification(${n.id})">Retry</button>` : ""}
+              </div>
+            </div>
+            ${historyHtml ? `<div class="mt-2 pt-2 border-top border-secondary-subtle small">${historyHtml}</div>` : ""}
+          </div>`;
+        })
+        .join("") || `<div class="vision-card p-4 text-center text-secondary">No notifications match the selected filters.</div>`;
+  } catch (err) {
+    if (errorEl) {
+      errorEl.textContent = err.message;
+      errorEl.classList.remove("d-none");
+    }
+  } finally {
+    loadingEl?.classList.add("d-none");
+  }
+}
+
+async function toggleNotificationRead(id, markRead) {
+  try {
+    await apiFetch(`/api/v1/notifications/${id}/${markRead ? "read" : "unread"}`, { method: "POST" });
+    await loadNotifications();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function markAllNotificationsRead() {
+  try {
+    await apiFetch("/api/v1/notifications/read-all", { method: "POST" });
+    showToast("All notifications marked as read.", "success");
+    await loadNotifications();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function retryNotification(id) {
+  try {
+    await apiFetch(`/api/v1/notifications/${id}/retry`, { method: "POST" });
+    showToast(`Retry triggered for notification #${id}.`, "info");
+    await loadNotifications();
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
 async function exportUserData() {
   try {
     const data = await apiFetch("/api/v1/memory/export");
@@ -529,6 +639,8 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("remViewFilter")?.addEventListener("change", loadAll);
+  document.getElementById("notifFilterMode")?.addEventListener("change", loadNotifications);
+  document.getElementById("notifPriorityFilter")?.addEventListener("change", loadNotifications);
 
   document.getElementById("reminderNlForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();

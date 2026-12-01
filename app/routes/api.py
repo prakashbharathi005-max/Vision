@@ -10,7 +10,7 @@ from app import __version__
 from app.agents.orchestrator import VisionOrchestrator
 from app.config import get_settings
 from app.database import get_db
-from app.models.core import Approval, AuditLog, OfficialNotice, OfficialSource, Reminder, SourceCheckLog, Task
+from app.models.core import Approval, AuditLog, Notification, NotificationStatus, OfficialNotice, OfficialSource, Reminder, SourceCheckLog, Task
 from app.schemas.core import (
     ApprovalCreate,
     ApprovalDecision,
@@ -23,6 +23,7 @@ from app.schemas.core import (
     MemoryCreate,
     MemoryOut,
     MemoryUpdate,
+    NotificationOut,
     OfficialNoticeOut,
     OfficialSourceOut,
     ReminderCreate,
@@ -59,6 +60,7 @@ from app.services.memory_service import (
     update_memory,
     upsert_memory,
 )
+from app.services.notification_service import retry_failed_notification
 from app.services.official_monitor_service import seed_official_sources
 from app.services.profile_service import get_or_create_profile, update_profile
 from app.services.reminder_service import (
@@ -305,6 +307,60 @@ def get_due_reminders(db: Session = Depends(get_db)):
         .order_by(Reminder.remind_at.asc())
         .all()
     )
+
+
+@router.get("/notifications", response_model=List[NotificationOut])
+def list_notifications(
+    filter_mode: str = "all",
+    priority: str | None = None,
+    limit: int = 100,
+    db: Session = Depends(get_db),
+):
+    query = db.query(Notification)
+    if filter_mode == "unread":
+        query = query.filter(Notification.is_read.is_(False))
+    elif filter_mode == "read":
+        query = query.filter(Notification.is_read.is_(True))
+    elif filter_mode == "failed":
+        query = query.filter(Notification.status == NotificationStatus.FAILED.value)
+    if priority:
+        query = query.filter(Notification.priority == priority)
+    safe_limit = max(1, min(limit, 200))
+    return query.order_by(Notification.created_at.desc(), Notification.id.desc()).limit(safe_limit).all()
+
+
+@router.post("/notifications/read-all")
+def mark_all_notifications_read(db: Session = Depends(get_db)):
+    updated = db.query(Notification).filter(Notification.is_read.is_(False)).update({"is_read": True})
+    db.commit()
+    return {"marked_read": updated}
+
+
+@router.post("/notifications/{notification_id}/read", response_model=NotificationOut)
+def mark_notification_read(notification_id: int, db: Session = Depends(get_db)):
+    notif = db.get(Notification, notification_id)
+    if notif is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notification not found")
+    notif.is_read = True
+    db.commit()
+    db.refresh(notif)
+    return notif
+
+
+@router.post("/notifications/{notification_id}/unread", response_model=NotificationOut)
+def mark_notification_unread(notification_id: int, db: Session = Depends(get_db)):
+    notif = db.get(Notification, notification_id)
+    if notif is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notification not found")
+    notif.is_read = False
+    db.commit()
+    db.refresh(notif)
+    return notif
+
+
+@router.post("/notifications/{notification_id}/retry", response_model=NotificationOut)
+def post_retry_notification(notification_id: int, db: Session = Depends(get_db)):
+    return retry_failed_notification(db, notification_id)
 
 
 @router.get("/approvals", response_model=List[ApprovalOut])

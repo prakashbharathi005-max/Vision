@@ -1,14 +1,13 @@
 # VISION – Task Board
 
-## Phase 1: Core v0.1 (Completed — `36f3099`, `6761af9`)
-- [x] Core FastAPI + SQLite + Alembic + Dashboard + Telegram (safe disabled) + Approval Gate + 8 tests
-
-## Phase 2: AI Foundation & Orchestrator (Completed & Tested)
-- [x] Stage 2.1: Reversible Alembic migration (`d53ed182587c`) + `memory_service.py`
-- [x] Stage 2.2: AI provider abstraction (`base.py`, `gemini_provider.py`, `fallback_provider.py`) + Tamil/English/Tanglish detection (`language.py`)
-- [x] Stage 2.3: Multi-turn `VisionOrchestrator` with cross-channel context & structured `pending_clarifications`
-- [x] Stage 2.4: Memory/Conversation/Clarification/Export REST APIs & Dashboard "Memory & Context" UI
-- [x] Stage 2.5: Full `pytest` suite (14/14 passed) & documentation updates
+## Completed Phases
+- [x] Phase 1 & 1.1: Core v0.1 + Context-Aware Chat Fallback (`36f3099`, `6761af9`)
+- [x] Phase 2: AI Foundation, Memory Controls & Multi-Turn Orchestrator (`1e40fc3`)
+- [x] Phase 3 – Stage 3.1: Centralized Notification Engine (`cc8ee68`)
+- [x] Phase 3 – Stage 3.2: Reminder Management (`4de4cc6`)
+- [x] Phase 3 – Stage 3.3: Official Internet Monitoring (`92086c6`)
+- [x] Phase 3 – Stage 3.4: Standalone APScheduler & Telegram Delivery (`744ca3e`)
+- [x] Phase 3 – Stage 3.5: Dashboard Notification Center UI & Final Phase 3 Verification (Uncommitted, awaiting review)
 
 ## Next Phase (Blocked until Owner Approval)
-- [ ] Phase 3: Automation & Centralized Notification Engine (APScheduler `Asia/Kolkata`, recurring reminders, snooze, retry, deduplication, history, Telegram delivery)
+- [ ] Phase 4: Job Intelligence Agent & Government Exam Eligibility Analysis
