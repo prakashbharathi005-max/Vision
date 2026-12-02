@@ -8,10 +8,31 @@
   <link href="/static/css/dashboard.css" rel="stylesheet" />
 </head>
 <body>
+  <header class="vision-mobile-header d-flex d-lg-none sticky-top align-items-center justify-content-between gap-2 px-3 py-2">
+    <div class="d-flex align-items-center gap-2 vision-min-w-0">
+      <button class="btn btn-outline-info vision-menu-btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#visionSidebar" aria-controls="visionSidebar" aria-label="Open navigation menu">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5"/></svg>
+      </button>
+      <div class="vision-min-w-0">
+        <div class="fw-bold text-info lh-1">VISION</div>
+        <small id="mobileSectionTitle" class="d-block text-secondary text-truncate">Home</small>
+      </div>
+    </div>
+    <span class="badge text-bg-dark border border-info-subtle">IST</span>
+  </header>
+
   <div class="d-flex flex-column flex-lg-row">
-    <aside class="vision-sidebar p-3 d-flex flex-column justify-content-between">
+    <aside id="visionSidebar" class="vision-sidebar offcanvas-lg offcanvas-start" tabindex="-1" aria-labelledby="visionSidebarLabel">
+      <div class="offcanvas-header border-bottom border-secondary-subtle">
+        <div>
+          <h5 id="visionSidebarLabel" class="offcanvas-title mb-0 fw-bold text-info">VISION</h5>
+          <small class="text-secondary">Core v0.1 &bull; Local Private</small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#visionSidebar" aria-label="Close navigation menu"></button>
+      </div>
+      <div class="offcanvas-body p-3 d-flex flex-column justify-content-between">
       <div>
-        <div class="d-flex align-items-center justify-content-between mb-3">
+        <div class="d-none d-lg-flex align-items-center justify-content-between mb-3">
           <div>
             <h4 class="mb-0 fw-bold text-info">VISION</h4>
             <small class="text-secondary">Core v0.1 &bull; Local Private</small>
@@ -55,9 +76,10 @@
         </div>
         Localhost-only mode (<code>127.0.0.1:8000</code>)
       </div>
+      </div>
     </aside>
 
-    <main class="flex-grow-1 p-3 p-md-4">
+    <main class="vision-main flex-grow-1 p-3 p-md-4">
       <div id="toastBox" class="alert d-none" role="alert"></div>
 
       <!-- HOME TAB -->
@@ -424,7 +446,7 @@
             </div>
 
             <div class="vision-card p-3">
-              <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
                 <h6 class="mb-0">Tasks</h6>
                 <input id="taskSearch" type="search" class="form-control form-control-sm w-auto" placeholder="Filter tasks..." />
               </div>
@@ -500,7 +522,7 @@
       <section id="tab-memory" class="vision-tab d-none">
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
           <h3 class="mb-0">Memory &amp; Conversation Context</h3>
-          <div class="d-flex gap-2">
+          <div class="d-flex flex-wrap gap-2">
             <button class="btn btn-sm btn-outline-info" onclick="exportUserData()">Export JSON</button>
             <button class="btn btn-sm btn-outline-warning" onclick="clearConversations()">Clear Conversations</button>
             <button class="btn btn-sm btn-outline-danger" onclick="clearMemories()">Clear All Memories</button>
@@ -539,7 +561,7 @@
             </div>
 
             <div class="vision-card p-3">
-              <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
                 <h6 class="mb-0">Stored Long-Term Memories</h6>
                 <input id="memorySearch" type="search" class="form-control form-control-sm w-auto" placeholder="Search memories..." />
               </div>

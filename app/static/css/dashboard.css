@@ -13,13 +13,6 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-.vision-sidebar {
-  width: 260px;
-  min-height: 100vh;
-  background-color: var(--vision-surface);
-  border-right: 1px solid var(--vision-border);
-}
-
 .vision-card {
   background-color: var(--vision-card);
   border: 1px solid var(--vision-border);
@@ -63,11 +56,79 @@ body {
   white-space: pre-wrap;
 }
 
+.vision-main {
+  min-width: 0;
+}
+
+.vision-min-w-0 {
+  min-width: 0;
+}
+
+.vision-card,
+.chat-msg-user,
+.chat-msg-bot {
+  overflow-wrap: anywhere;
+}
+
+.vision-card .table-responsive table,
+.vision-card th,
+.vision-card .btn,
+.vision-card .badge {
+  overflow-wrap: normal;
+}
+
+.vision-mobile-header {
+  background-color: var(--vision-surface);
+  border-bottom: 1px solid var(--vision-border);
+}
+
+.vision-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.vision-sidebar {
+  --bs-offcanvas-width: min(300px, 85vw);
+  --bs-offcanvas-bg: var(--vision-surface);
+  --bs-offcanvas-border-color: var(--vision-border);
+}
+
 @media (max-width: 991.98px) {
+  .vision-sidebar .nav-link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .vision-sidebar .btn-close {
+    padding: 0.875rem;
+  }
+}
+
+@media (min-width: 992px) {
   .vision-sidebar {
-    min-height: auto;
-    width: 100%;
-    border-right: none;
-    border-bottom: 1px solid var(--vision-border);
+    display: flex;
+    flex-direction: column;
+    width: 260px;
+    min-height: 100vh;
+    border-right: 1px solid var(--vision-border);
+  }
+
+  .vision-sidebar.offcanvas-lg {
+    background-color: var(--vision-surface) !important;
+  }
+
+  .vision-sidebar .offcanvas-body {
+    flex-grow: 1;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .vision-main h3 {
+    font-size: 1.35rem;
   }
 }

@@ -93,8 +93,19 @@ function switchTab(tabId) {
   if (target) target.classList.remove("d-none");
 
   document.querySelectorAll("[data-tab]").forEach((btn) => {
-    btn.classList.toggle("active", btn.getAttribute("data-tab") === tabId);
+    const isActive = btn.getAttribute("data-tab") === tabId;
+    btn.classList.toggle("active", isActive);
+    if (isActive) {
+      const titleEl = document.getElementById("mobileSectionTitle");
+      if (titleEl) titleEl.textContent = (btn.querySelector("span") || btn).textContent.trim();
+    }
   });
+}
+
+function closeMobileSidebar() {
+  const sidebar = document.getElementById("visionSidebar");
+  if (!sidebar || !sidebar.classList.contains("show") || !window.bootstrap?.Offcanvas) return;
+  window.bootstrap.Offcanvas.getInstance(sidebar)?.hide();
 }
 
 function escapeHtml(str) {
@@ -156,7 +167,7 @@ function renderReminders() {
         const isOpen = r.status === "ACTIVE" || r.status === "SNOOZED";
         return `
         <div class="border-bottom border-secondary-subtle py-2">
-          <div class="d-flex justify-content-between align-items-start gap-2">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
             <div>
               <div class="fw-semibold">
                 <span class="badge text-bg-${badgeColor} me-1">${escapeHtml(r.status)}</span>
@@ -785,7 +796,7 @@ async function loadJobDiscovery() {
     srcBox.innerHTML =
       sources
         .map(
-          (s) => `<div class="border-bottom border-secondary-subtle py-1 d-flex justify-content-between">
+          (s) => `<div class="border-bottom border-secondary-subtle py-1 d-flex flex-wrap justify-content-between gap-2">
             <span><strong>${escapeHtml(s.name)}</strong> (${escapeHtml(s.access_method)}) &mdash; <span class="badge text-bg-${s.compliance_status === "PERMITTED" ? "success" : "warning"}">${escapeHtml(s.compliance_status)}</span></span>
             <span class="text-secondary">${escapeHtml(s.last_scan_status)}</span>
           </div>`
@@ -871,7 +882,7 @@ function renderResumes() {
         const statusColor = r.parsing_status === "PARSED" ? "success" : r.parsing_status === "SCANNED_NO_OCR" ? "warning" : "danger";
         return `
         <div class="border-bottom border-secondary-subtle py-2">
-          <div class="d-flex justify-content-between align-items-start gap-2">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
             <div>
               ${r.is_primary ? '<span class="badge text-bg-info text-dark me-1">PRIMARY</span>' : ""}
               <span class="badge text-bg-${statusColor} me-1">${escapeHtml(r.parsing_status)}</span>
@@ -982,7 +993,10 @@ async function exportUserData() {
 
 document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-tab]").forEach((btn) => {
-    btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
+    btn.addEventListener("click", () => {
+      switchTab(btn.getAttribute("data-tab"));
+      closeMobileSidebar();
+    });
   });
 
   document.getElementById("taskSearch")?.addEventListener("input", renderTasks);
