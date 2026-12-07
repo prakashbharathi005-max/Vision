@@ -8,6 +8,7 @@
   <link href="/static/css/dashboard.css" rel="stylesheet" />
 </head>
 <body>
+  <a class="visually-hidden-focusable vision-skip-link" href="#mainContent">Skip to main content</a>
   <header class="vision-mobile-header d-flex d-lg-none sticky-top align-items-center justify-content-between gap-2 px-3 py-2">
     <div class="d-flex align-items-center gap-2 vision-min-w-0">
       <button class="btn btn-outline-info vision-menu-btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#visionSidebar" aria-controls="visionSidebar" aria-label="Open navigation menu">
@@ -40,16 +41,18 @@
           <span class="badge text-bg-dark border border-info-subtle">IST</span>
         </div>
 
-        <ul class="nav nav-pills flex-column">
-          <li class="nav-item"><button class="nav-link w-100 text-start active" data-tab="home">Home</button></li>
-          <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="jobs">Job Intelligence</button></li>
-          <li class="nav-item"><button class="nav-link w-100 text-start d-flex justify-content-between align-items-center" data-tab="notifications"><span>Notification Center</span><span id="navUnreadBadge" class="badge text-bg-info text-dark d-none">0</span></button></li>
-          <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="tasks">Personal Tasks &amp; Reminders</button></li>
-          <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="memory">Memory &amp; Context</button></li>
-          <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="approvals">Approvals Gate</button></li>
-          <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="profile">User Profile</button></li>
-          <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="settings">Settings &amp; Status</button></li>
-        </ul>
+        <nav aria-label="Main navigation">
+          <ul class="nav nav-pills flex-column">
+            <li class="nav-item"><button class="nav-link w-100 text-start active" data-tab="home" aria-current="page">Home</button></li>
+            <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="jobs">Job Intelligence</button></li>
+            <li class="nav-item"><button class="nav-link w-100 text-start d-flex justify-content-between align-items-center" data-tab="notifications"><span>Notification Center</span><span id="navUnreadBadge" class="badge text-bg-info text-dark d-none">0</span></button></li>
+            <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="tasks">Personal Tasks &amp; Reminders</button></li>
+            <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="memory">Memory &amp; Context</button></li>
+            <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="approvals">Approvals Gate</button></li>
+            <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="profile">User Profile</button></li>
+            <li class="nav-item"><button class="nav-link w-100 text-start" data-tab="settings">Settings &amp; Status</button></li>
+          </ul>
+        </nav>
 
         <hr class="border-secondary-subtle my-3" />
         <div class="small text-secondary mb-2">Upcoming Phases (2–8)</div>
@@ -79,7 +82,7 @@
       </div>
     </aside>
 
-    <main class="vision-main flex-grow-1 p-3 p-md-4">
+    <main id="mainContent" class="vision-main flex-grow-1 p-3 p-md-4" tabindex="-1">
       <div id="toastBox" class="alert d-none" role="alert"></div>
 
       <!-- HOME TAB -->
@@ -130,7 +133,7 @@
                 <div class="chat-msg-bot"><strong>VISION:</strong> Hello! Ask me about your primary exam plan, tasks, reminders, or approval gate.</div>
               </div>
               <form id="chatForm" class="d-flex gap-2">
-                <input id="chatInput" type="text" class="form-control" placeholder="Ask VISION anything..." required />
+                <input id="chatInput" aria-label="Message VISION" type="text" class="form-control" placeholder="Ask VISION anything..." required />
                 <button type="submit" class="btn btn-info text-dark fw-semibold">Send</button>
               </form>
             </div>
@@ -166,10 +169,10 @@
               <h5 class="mb-2">Resume Manager (PDF)</h5>
               <form id="resumeUploadForm" class="row g-2 mb-3">
                 <div class="col-md-5">
-                  <input id="resLabel" type="text" class="form-control form-control-sm" placeholder="Label (e.g. VLSI Resume v1)" required />
+                  <input id="resLabel" aria-label="Resume label" type="text" class="form-control form-control-sm" placeholder="Label (e.g. VLSI Resume v1)" required />
                 </div>
                 <div class="col-md-7">
-                  <input id="resFile" type="file" accept=".pdf,application/pdf" class="form-control form-control-sm" required />
+                  <input id="resFile" aria-label="Resume PDF file" type="file" accept=".pdf,application/pdf" class="form-control form-control-sm" required />
                 </div>
                 <div class="col-6 d-flex align-items-center">
                   <div class="form-check">
@@ -190,30 +193,30 @@
               <p class="small text-secondary mb-2">Test manual job requirements against your Candidate Profile (degree pending until 2027).</p>
               <form id="eligibilityForm" class="row g-2">
                 <div class="col-12">
-                  <input id="eligQual" type="text" class="form-control form-control-sm" placeholder="Required qualification (e.g. B.E. ECE)" />
+                  <input id="eligQual" aria-label="Required qualification" type="text" class="form-control form-control-sm" placeholder="Required qualification (e.g. B.E. ECE)" />
                 </div>
                 <div class="col-6">
-                  <select id="eligCompletedDegree" class="form-select form-select-sm">
+                  <select id="eligCompletedDegree" aria-label="Completed degree requirement" class="form-select form-select-sm">
                     <option value="">Completed degree? (Unspecified)</option>
                     <option value="true">Completed degree required</option>
                     <option value="false">Not required</option>
                   </select>
                 </div>
                 <div class="col-6">
-                  <select id="eligFinalYear" class="form-select form-select-sm">
+                  <select id="eligFinalYear" aria-label="Final-year acceptance" class="form-select form-select-sm">
                     <option value="">Final-year accepted? (Unspecified)</option>
                     <option value="true">Final-year accepted</option>
                     <option value="false">Final-year NOT accepted</option>
                   </select>
                 </div>
                 <div class="col-6">
-                  <input id="eligMinExp" type="number" step="0.5" min="0" class="form-control form-control-sm" placeholder="Min experience (years)" />
+                  <input id="eligMinExp" aria-label="Minimum experience in years" type="number" step="0.5" min="0" class="form-control form-control-sm" placeholder="Min experience (years)" />
                 </div>
                 <div class="col-6">
-                  <input id="eligMandatorySkills" type="text" class="form-control form-control-sm" placeholder="Mandatory skills (comma-separated)" />
+                  <input id="eligMandatorySkills" aria-label="Mandatory skills, comma-separated" type="text" class="form-control form-control-sm" placeholder="Mandatory skills (comma-separated)" />
                 </div>
                 <div class="col-12">
-                  <input id="eligPreferredSkills" type="text" class="form-control form-control-sm" placeholder="Preferred skills (optional, comma-separated)" />
+                  <input id="eligPreferredSkills" aria-label="Preferred skills, comma-separated" type="text" class="form-control form-control-sm" placeholder="Preferred skills (optional, comma-separated)" />
                 </div>
                 <div class="col-12 d-grid">
                   <button type="submit" class="btn btn-sm btn-outline-info">Evaluate Eligibility</button>
@@ -232,67 +235,67 @@
               </div>
               <form id="candidateProfileForm" class="row g-2 small">
                 <div class="col-md-6">
-                  <label class="form-label mb-1">Full Name</label>
+                  <label class="form-label mb-1" for="candName">Full Name</label>
                   <input id="candName" type="text" class="form-control form-control-sm" />
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label mb-1">Email</label>
+                  <label class="form-label mb-1" for="candEmail">Email</label>
                   <input id="candEmail" type="email" class="form-control form-control-sm" />
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label mb-1">Phone</label>
+                  <label class="form-label mb-1" for="candPhone">Phone</label>
                   <input id="candPhone" type="text" class="form-control form-control-sm" />
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label mb-1">Qualification</label>
+                  <label class="form-label mb-1" for="candQual">Qualification</label>
                   <input id="candQual" type="text" class="form-control form-control-sm" required />
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label mb-1">Specialization</label>
+                  <label class="form-label mb-1" for="candSpec">Specialization</label>
                   <input id="candSpec" type="text" class="form-control form-control-sm" required />
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label mb-1">Academic Status</label>
+                  <label class="form-label mb-1" for="candAcadStatus">Academic Status</label>
                   <input id="candAcadStatus" type="text" class="form-control form-control-sm" required />
                 </div>
                 <div class="col-md-4">
-                  <label class="form-label mb-1">Graduation Year</label>
+                  <label class="form-label mb-1" for="candGradYear">Graduation Year</label>
                   <input id="candGradYear" type="number" class="form-control form-control-sm" required />
                 </div>
                 <div class="col-md-4">
-                  <label class="form-label mb-1">Experience</label>
+                  <label class="form-label mb-1" for="candExp">Experience</label>
                   <input id="candExp" type="text" class="form-control form-control-sm" />
                 </div>
                 <div class="col-md-4">
-                  <label class="form-label mb-1">Min Salary (INR/mo)</label>
+                  <label class="form-label mb-1" for="candSalary">Min Salary (INR/mo)</label>
                   <input id="candSalary" type="number" class="form-control form-control-sm" />
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label mb-1">College</label>
+                  <label class="form-label mb-1" for="candCollege">College</label>
                   <input id="candCollege" type="text" class="form-control form-control-sm" />
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label mb-1">University</label>
+                  <label class="form-label mb-1" for="candUniversity">University</label>
                   <input id="candUniversity" type="text" class="form-control form-control-sm" />
                 </div>
                 <div class="col-12">
-                  <label class="form-label mb-1">Technical Skills (comma-separated)</label>
+                  <label class="form-label mb-1" for="candTechSkills">Technical Skills (comma-separated)</label>
                   <input id="candTechSkills" type="text" class="form-control form-control-sm" />
                 </div>
                 <div class="col-12">
-                  <label class="form-label mb-1">Programming Skills (comma-separated)</label>
+                  <label class="form-label mb-1" for="candProgSkills">Programming Skills (comma-separated)</label>
                   <input id="candProgSkills" type="text" class="form-control form-control-sm" />
                 </div>
                 <div class="col-12">
-                  <label class="form-label mb-1">Projects (comma-separated)</label>
+                  <label class="form-label mb-1" for="candProjects">Projects (comma-separated)</label>
                   <input id="candProjects" type="text" class="form-control form-control-sm" />
                 </div>
                 <div class="col-12">
-                  <label class="form-label mb-1">Preferred Domains (comma-separated)</label>
+                  <label class="form-label mb-1" for="candDomains">Preferred Domains (comma-separated)</label>
                   <input id="candDomains" type="text" class="form-control form-control-sm" />
                 </div>
                 <div class="col-12">
-                  <label class="form-label mb-1">Preferred Locations (comma-separated)</label>
+                  <label class="form-label mb-1" for="candLocations">Preferred Locations (comma-separated)</label>
                   <input id="candLocations" type="text" class="form-control form-control-sm" />
                 </div>
                 <div class="col-12 d-grid mt-2">
@@ -308,8 +311,8 @@
               <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
                 <h5 class="mb-0">Job Shortlist, Transparent Scoring &amp; Duplicate Check</h5>
                 <div class="d-flex flex-wrap gap-2">
-                  <input id="jobSearchInput" type="search" class="form-control form-control-sm w-auto" placeholder="Search jobs..." />
-                  <select id="jobEligFilter" class="form-select form-select-sm w-auto">
+                  <input id="jobSearchInput" aria-label="Search jobs" type="search" class="form-control form-control-sm w-auto" placeholder="Search jobs..." />
+                  <select id="jobEligFilter" aria-label="Filter jobs by eligibility status" class="form-select form-select-sm w-auto">
                     <option value="">All Statuses</option>
                     <option value="ELIGIBLE">Eligible Only</option>
                     <option value="NEEDS_CLARIFICATION">Needs Clarification</option>
@@ -319,35 +322,35 @@
               </div>
               <form id="addJobForm" class="row g-2 mb-3 small">
                 <div class="col-md-3">
-                  <input id="jobCompany" type="text" class="form-control form-control-sm" placeholder="Company" required />
+                  <input id="jobCompany" aria-label="Company" type="text" class="form-control form-control-sm" placeholder="Company" required />
                 </div>
                 <div class="col-md-3">
-                  <input id="jobRole" type="text" class="form-control form-control-sm" placeholder="Role title (e.g. VLSI Intern)" required />
+                  <input id="jobRole" aria-label="Role title" type="text" class="form-control form-control-sm" placeholder="Role title (e.g. VLSI Intern)" required />
                 </div>
                 <div class="col-md-2">
-                  <input id="jobLocation" type="text" class="form-control form-control-sm" placeholder="Location" />
+                  <input id="jobLocation" aria-label="Location" type="text" class="form-control form-control-sm" placeholder="Location" />
                 </div>
                 <div class="col-md-2">
-                  <input id="jobDomain" type="text" class="form-control form-control-sm" placeholder="Domain (VLSI/PCB)" />
+                  <input id="jobDomain" aria-label="Domain" type="text" class="form-control form-control-sm" placeholder="Domain (VLSI/PCB)" />
                 </div>
                 <div class="col-md-2">
-                  <input id="jobSalaryMin" type="number" class="form-control form-control-sm" placeholder="Salary INR/mo" />
+                  <input id="jobSalaryMin" aria-label="Minimum salary in INR per month" type="number" class="form-control form-control-sm" placeholder="Salary INR/mo" />
                 </div>
                 <div class="col-md-3">
-                  <input id="jobQual" type="text" class="form-control form-control-sm" placeholder="Qualification (e.g. B.E. ECE)" />
+                  <input id="jobQual" aria-label="Required qualification" type="text" class="form-control form-control-sm" placeholder="Qualification (e.g. B.E. ECE)" />
                 </div>
                 <div class="col-md-3">
-                  <input id="jobSkills" type="text" class="form-control form-control-sm" placeholder="Mandatory skills (comma-sep)" />
+                  <input id="jobSkills" aria-label="Mandatory skills, comma-separated" type="text" class="form-control form-control-sm" placeholder="Mandatory skills (comma-sep)" />
                 </div>
                 <div class="col-md-2">
-                  <select id="jobFinalYear" class="form-select form-select-sm">
+                  <select id="jobFinalYear" aria-label="Final-year acceptance" class="form-select form-select-sm">
                     <option value="">Final-year?</option>
                     <option value="true">Final-year OK</option>
                     <option value="false">Graduated Only</option>
                   </select>
                 </div>
                 <div class="col-md-2">
-                  <input id="jobUrl" type="url" class="form-control form-control-sm" placeholder="https://..." />
+                  <input id="jobUrl" aria-label="Job posting URL" type="url" class="form-control form-control-sm" placeholder="https://..." />
                 </div>
                 <div class="col-md-2 d-grid">
                   <button type="submit" class="btn btn-sm btn-info text-dark fw-semibold">Add &amp; Score</button>
@@ -387,13 +390,13 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
           <h3 class="mb-0">Notification Center</h3>
           <div class="d-flex flex-wrap gap-2">
-            <select id="notifFilterMode" class="form-select form-select-sm w-auto">
+            <select id="notifFilterMode" aria-label="Filter notifications by read status" class="form-select form-select-sm w-auto">
               <option value="all" selected>All</option>
               <option value="unread">Unread</option>
               <option value="read">Read</option>
               <option value="failed">Failed</option>
             </select>
-            <select id="notifPriorityFilter" class="form-select form-select-sm w-auto">
+            <select id="notifPriorityFilter" aria-label="Filter notifications by priority" class="form-select form-select-sm w-auto">
               <option value="" selected>All Priorities</option>
               <option value="urgent">Urgent</option>
               <option value="high">High</option>
@@ -419,17 +422,17 @@
               <h6 class="mb-3">Add New Task</h6>
               <form id="taskForm" class="row g-2">
                 <div class="col-md-6">
-                  <input id="taskTitle" type="text" class="form-control" placeholder="Task title" required />
+                  <input id="taskTitle" aria-label="Task title" type="text" class="form-control" placeholder="Task title" required />
                 </div>
                 <div class="col-md-3">
-                  <select id="taskCategory" class="form-select">
+                  <select id="taskCategory" aria-label="Task category" class="form-select">
                     <option value="exam">Exam Study</option>
                     <option value="career">Career / ECE</option>
                     <option value="general" selected>General</option>
                   </select>
                 </div>
                 <div class="col-md-3">
-                  <select id="taskPriority" class="form-select">
+                  <select id="taskPriority" aria-label="Task priority" class="form-select">
                     <option value="low">Low</option>
                     <option value="medium" selected>Medium</option>
                     <option value="high">High</option>
@@ -437,7 +440,7 @@
                   </select>
                 </div>
                 <div class="col-md-9">
-                  <input id="taskDesc" type="text" class="form-control" placeholder="Optional notes" />
+                  <input id="taskDesc" aria-label="Task notes" type="text" class="form-control" placeholder="Optional notes" />
                 </div>
                 <div class="col-md-3 d-grid">
                   <button type="submit" class="btn btn-info text-dark fw-semibold">Add Task</button>
@@ -448,7 +451,7 @@
             <div class="vision-card p-3">
               <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
                 <h6 class="mb-0">Tasks</h6>
-                <input id="taskSearch" type="search" class="form-control form-control-sm w-auto" placeholder="Filter tasks..." />
+                <input id="taskSearch" aria-label="Filter tasks" type="search" class="form-control form-control-sm w-auto" placeholder="Filter tasks..." />
               </div>
               <div class="table-responsive">
                 <table class="table table-dark table-hover align-middle mb-0">
@@ -467,19 +470,19 @@
             <div class="vision-card p-3 mb-3">
               <h6 class="mb-2">Quick Natural-Language Reminder (EN / TA / Tanglish)</h6>
               <form id="reminderNlForm" class="d-flex gap-2 mb-3">
-                <input id="remNlText" type="text" class="form-control form-control-sm" placeholder="e.g. Tomorrow 7 AM revise Digital Logic" required />
+                <input id="remNlText" aria-label="Natural-language reminder" type="text" class="form-control form-control-sm" placeholder="e.g. Tomorrow 7 AM revise Digital Logic" required />
                 <button type="submit" class="btn btn-sm btn-info text-dark fw-semibold">Parse</button>
               </form>
               <h6 class="mb-2">Schedule Reminder</h6>
               <form id="reminderForm" class="row g-2">
                 <div class="col-12">
-                  <input id="remTitle" type="text" class="form-control" placeholder="Reminder title" required />
+                  <input id="remTitle" aria-label="Reminder title" type="text" class="form-control" placeholder="Reminder title" required />
                 </div>
                 <div class="col-12">
-                  <input id="remAt" type="datetime-local" class="form-control" required />
+                  <input id="remAt" aria-label="Reminder date and time" type="datetime-local" class="form-control" required />
                 </div>
                 <div class="col-6">
-                  <select id="remRecurrence" class="form-select">
+                  <select id="remRecurrence" aria-label="Reminder recurrence" class="form-select">
                     <option value="none">One-time</option>
                     <option value="daily">Daily</option>
                     <option value="weekly">Weekly</option>
@@ -488,7 +491,7 @@
                   </select>
                 </div>
                 <div class="col-6">
-                  <select id="remPriority" class="form-select">
+                  <select id="remPriority" aria-label="Reminder priority" class="form-select">
                     <option value="low">Low</option>
                     <option value="medium" selected>Medium</option>
                     <option value="high">High</option>
@@ -504,7 +507,7 @@
             <div class="vision-card p-3">
               <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
                 <h6 class="mb-0">Scheduled Reminders</h6>
-                <select id="remViewFilter" class="form-select form-select-sm w-auto">
+                <select id="remViewFilter" aria-label="Filter reminders by status" class="form-select form-select-sm w-auto">
                   <option value="all" selected>All</option>
                   <option value="upcoming">Upcoming</option>
                   <option value="overdue">Overdue</option>
@@ -535,13 +538,13 @@
               <h6 class="mb-3">Add Long-Term Memory Fact</h6>
               <form id="memoryForm" class="row g-2">
                 <div class="col-md-4">
-                  <input id="memKey" type="text" class="form-control" placeholder="Fact key (e.g. target_company)" required />
+                  <input id="memKey" aria-label="Memory fact key" type="text" class="form-control" placeholder="Fact key (e.g. target_company)" required />
                 </div>
                 <div class="col-md-5">
-                  <input id="memValue" type="text" class="form-control" placeholder="Fact value" required />
+                  <input id="memValue" aria-label="Memory fact value" type="text" class="form-control" placeholder="Fact value" required />
                 </div>
                 <div class="col-md-3">
-                  <select id="memCategory" class="form-select">
+                  <select id="memCategory" aria-label="Memory category" class="form-select">
                     <option value="fact">Fact</option>
                     <option value="preference">Preference</option>
                     <option value="exam">Exam</option>
@@ -563,7 +566,7 @@
             <div class="vision-card p-3">
               <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
                 <h6 class="mb-0">Stored Long-Term Memories</h6>
-                <input id="memorySearch" type="search" class="form-control form-control-sm w-auto" placeholder="Search memories..." />
+                <input id="memorySearch" aria-label="Search memories" type="search" class="form-control form-control-sm w-auto" placeholder="Search memories..." />
               </div>
               <div class="table-responsive">
                 <table class="table table-dark table-hover align-middle mb-0">
@@ -598,7 +601,7 @@
           </p>
           <form id="approvalForm" class="row g-2">
             <div class="col-md-3">
-              <select id="appActionType" class="form-select">
+              <select id="appActionType" aria-label="Approval action type" class="form-select">
                 <option value="submit_job_application">Submit Job Application</option>
                 <option value="send_email">Send Email</option>
                 <option value="upload_document">Upload Document</option>
@@ -606,10 +609,10 @@
               </select>
             </div>
             <div class="col-md-3">
-              <input id="appTarget" type="text" class="form-control" placeholder="Target (e.g. Company / Email)" required />
+              <input id="appTarget" aria-label="Approval target" type="text" class="form-control" placeholder="Target (e.g. Company / Email)" required />
             </div>
             <div class="col-md-4">
-              <input id="appSummary" type="text" class="form-control" placeholder="Action summary" required />
+              <input id="appSummary" aria-label="Approval action summary" type="text" class="form-control" placeholder="Action summary" required />
             </div>
             <div class="col-md-2 d-grid">
               <button type="submit" class="btn btn-warning text-dark fw-semibold">Create Request</button>
@@ -635,27 +638,27 @@
         <div class="vision-card p-3">
           <form id="profileForm" class="row g-3">
             <div class="col-md-6">
-              <label class="form-label">Full Name</label>
+              <label class="form-label" for="profFullName">Full Name</label>
               <input id="profFullName" type="text" class="form-control" required />
             </div>
             <div class="col-md-6">
-              <label class="form-label">Education</label>
+              <label class="form-label" for="profEducation">Education</label>
               <input id="profEducation" type="text" class="form-control" required />
             </div>
             <div class="col-md-6">
-              <label class="form-label">Current Status</label>
+              <label class="form-label" for="profStatus">Current Status</label>
               <input id="profStatus" type="text" class="form-control" required />
             </div>
             <div class="col-md-3">
-              <label class="form-label">Expected Graduation</label>
+              <label class="form-label" for="profGradYear">Expected Graduation</label>
               <input id="profGradYear" type="number" class="form-control" required />
             </div>
             <div class="col-md-3">
-              <label class="form-label">Daily Study Hours</label>
+              <label class="form-label" for="profStudyHours">Daily Study Hours</label>
               <input id="profStudyHours" type="number" min="1" max="16" class="form-control" required />
             </div>
             <div class="col-md-6">
-              <label class="form-label">Primary Exam (One at a time)</label>
+              <label class="form-label" for="profPrimaryExam">Primary Exam (One at a time)</label>
               <select id="profPrimaryExam" class="form-select">
                 <option value="TNPSC Technical Services">TNPSC Technical Services</option>
                 <option value="TNPSC Group 4">TNPSC Group 4</option>
@@ -667,23 +670,23 @@
               </select>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Salary Preference</label>
+              <label class="form-label" for="profSalary">Salary Preference</label>
               <input id="profSalary" type="text" class="form-control" />
             </div>
             <div class="col-md-6">
-              <label class="form-label">Career Interests</label>
+              <label class="form-label" for="profCareerInterests">Career Interests</label>
               <textarea id="profCareerInterests" rows="2" class="form-control"></textarea>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Job Preference</label>
+              <label class="form-label" for="profJobPref">Job Preference</label>
               <textarea id="profJobPref" rows="2" class="form-control"></textarea>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Government Exam Interests</label>
+              <label class="form-label" for="profExamInterests">Government Exam Interests</label>
               <textarea id="profExamInterests" rows="2" class="form-control"></textarea>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Skills</label>
+              <label class="form-label" for="profSkills">Skills</label>
               <textarea id="profSkills" rows="2" class="form-control"></textarea>
             </div>
             <div class="col-12">

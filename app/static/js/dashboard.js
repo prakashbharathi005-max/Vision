@@ -95,6 +95,8 @@ function switchTab(tabId) {
   document.querySelectorAll("[data-tab]").forEach((btn) => {
     const isActive = btn.getAttribute("data-tab") === tabId;
     btn.classList.toggle("active", isActive);
+    if (isActive) btn.setAttribute("aria-current", "page");
+    else btn.removeAttribute("aria-current");
     if (isActive) {
       const titleEl = document.getElementById("mobileSectionTitle");
       if (titleEl) titleEl.textContent = (btn.querySelector("span") || btn).textContent.trim();

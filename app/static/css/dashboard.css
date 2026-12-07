@@ -97,7 +97,58 @@ body {
   --bs-offcanvas-border-color: var(--vision-border);
 }
 
+.vision-skip-link {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 1100;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  background-color: var(--vision-surface);
+  color: var(--vision-accent);
+}
+
+#mainContent:focus {
+  outline: none;
+}
+
+:focus-visible,
+.btn:focus-visible,
+.btn-close:focus-visible,
+.nav-link:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible {
+  outline: 2px solid var(--vision-accent);
+  outline-offset: 2px;
+}
+
 @media (max-width: 991.98px) {
+  .btn,
+  .form-control,
+  .form-select {
+    min-height: 44px;
+  }
+
+  .btn {
+    min-width: 44px;
+  }
+
+  .form-check {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .form-check-input {
+    flex-shrink: 0;
+    margin-top: 0;
+  }
+
+  .form-check-label {
+    padding: 0.5rem 0 0.5rem 0.5rem;
+  }
+
   .vision-sidebar .nav-link {
     display: flex;
     align-items: center;
