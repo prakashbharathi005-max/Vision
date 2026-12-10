@@ -1,10 +1,14 @@
-# Environment & Secrets
+# Environment & secrets
 .env
-.env.local
+.env.*
+!.env.example
 *.pem
 *.key
-credentials.json
-token.json
+*.p12
+*.crt
+credentials*.json
+secrets*.json
+token*.json
 
 # Python
 __pycache__/
@@ -13,20 +17,33 @@ __pycache__/
 .venv/
 venv/
 env/
+.python-version
+.mypy_cache/
+.pyre/
+.pytype/
 .pytest_cache/
+.ruff_cache/
 .coverage
+coverage.xml
 htmlcov/
+build/
+dist/
+*.egg-info/
 
-# Local Databases & Sensitive User Data
+# Local databases and runtime data
 data/
 *.db
+*.db-*
 *.sqlite
 *.sqlite3
 logs/
 *.log
+uploads/
+tmp/
 
 # IDE & OS
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+*.swp
