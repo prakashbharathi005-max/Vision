@@ -22,3 +22,5 @@ When no `DATABASE_URL` is supplied in Vercel, the application falls back to `/tm
 ## CI/CD
 
 `.github/workflows/ci.yml` runs on pull requests and pushes to `main` or deployment branches. Vercel's existing Git integration creates previews for pull requests/branches and production deployments from the configured production branch. The Vercel project currently has no environment variables configured, so production data-backed verification remains blocked until the owner supplies the database and operator-token configuration.
+
+The CI workflow also runs `pip-audit`; dependency pins, including FastAPI and Starlette, are kept at patched versions rather than allowing known-vulnerable packages to pass the deployment gate.

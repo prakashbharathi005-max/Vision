@@ -130,7 +130,17 @@ def test_dashboard_session_token_ui_and_router_coverage(client):
     assert "localStorage" not in js
     assert "X-Vision-Token" in js
 
-    # Every /api/v1/* route except /api/v1/health has dependencies attached
-    http_routes = [r for r in app.routes if hasattr(r, "methods") and r.path.startswith("/api/v1")]
+    # Every /api/v1/* route except /api/v1/health has dependencies attached.
+    # Newer FastAPI versions expose included routers as nested route objects.
+    http_routes = []
+    for route in app.routes:
+        if hasattr(route, "methods") and route.path.startswith("/api/v1"):
+            http_routes.append(route)
+        elif hasattr(route, "original_router"):
+            http_routes.extend(
+                child
+                for child in route.original_router.routes
+                if hasattr(child, "methods") and child.path.startswith("/api/v1")
+            )
     public_paths = sorted({r.path for r in http_routes if not getattr(r, "dependencies", None)})
     assert public_paths == ["/api/v1/health"]
