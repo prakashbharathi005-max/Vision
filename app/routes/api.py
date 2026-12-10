@@ -477,7 +477,7 @@ def get_settings_status():
         gemini_configured=settings.is_gemini_configured,
         telegram_configured=settings.is_telegram_configured,
         telegram_status="enabled" if settings.is_telegram_configured else "disabled (missing credentials)",
-        database_backend="sqlite",
+        database_backend=settings.database_backend,
     )
 
 

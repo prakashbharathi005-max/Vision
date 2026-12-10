@@ -30,7 +30,11 @@ async def lifespan(_app: FastAPI):
         get_or_create_profile(db)
         initialize_source_registries(db)
 
-    telegram_app = build_telegram_application()
+    # Telegram polling is long-lived and must run on a persistent worker, not
+    # inside a Vercel serverless invocation.
+    telegram_app = None
+    if not settings.is_vercel_runtime and settings.run_telegram_polling:
+        telegram_app = build_telegram_application()
     if telegram_app is not None:
         await telegram_app.initialize()
         await telegram_app.start()

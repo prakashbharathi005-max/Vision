@@ -1,6 +1,7 @@
 """Application configuration loaded from environment variables."""
 
 from functools import lru_cache
+import os
 from pathlib import Path
 from typing import Optional
 
@@ -9,6 +10,13 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _default_database_url() -> str:
+    """Use ephemeral /tmp storage on Vercel, never the read-only app bundle."""
+    if os.getenv("VERCEL"):
+        return "sqlite:////tmp/vision.db"
+    return f"sqlite:///{(BASE_DIR / 'data' / 'vision.db').as_posix()}"
 
 
 class Settings(BaseSettings):
@@ -27,7 +35,7 @@ class Settings(BaseSettings):
     timezone: str = "Asia/Kolkata"
     log_level: str = "INFO"
 
-    database_url: str = f"sqlite:///{(BASE_DIR / 'data' / 'vision.db').as_posix()}"
+    database_url: str = _default_database_url()
 
     ai_provider: str = "gemini"
     gemini_api_key: Optional[str] = Field(default=None)
@@ -51,6 +59,7 @@ class Settings(BaseSettings):
     weekly_review_minute: int = 0
     dispatcher_interval_seconds: int = 60
     scheduler_lock_file: str = str(BASE_DIR / "data" / "vision_scheduler.lock")
+    run_telegram_polling: bool = True
 
     @property
     def is_gemini_configured(self) -> bool:
@@ -70,6 +79,14 @@ class Settings(BaseSettings):
         if self.is_telegram_configured and self.telegram_allowed_user_id:
             return int(self.telegram_allowed_user_id.strip())
         return None
+
+    @property
+    def is_vercel_runtime(self) -> bool:
+        return bool(os.getenv("VERCEL"))
+
+    @property
+    def database_backend(self) -> str:
+        return "postgresql" if self.database_url.startswith(("postgres://", "postgresql://", "postgresql+")) else "sqlite"
 
 
 @lru_cache

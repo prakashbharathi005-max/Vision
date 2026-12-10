@@ -23,6 +23,10 @@ def _ensure_sqlite_dir(database_url: str) -> None:
 
 def create_db_engine(database_url: str | None = None):
     url = database_url or get_settings().database_url
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg://" + url.removeprefix("postgres://")
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url.removeprefix("postgresql://")
     _ensure_sqlite_dir(url)
     connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
     engine = create_engine(url, connect_args=connect_args, future=True)
